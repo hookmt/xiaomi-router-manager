@@ -6,6 +6,7 @@ import re
 import subprocess
 import time
 import urllib.parse
+import urllib.error
 import urllib.request
 from typing import Any, Dict, List, Optional
 
@@ -20,6 +21,69 @@ except ImportError:
 class MiWiFiClient:
     PUBLIC_KEY = "a2ffa5c9be07488bbb04a3a47d3c5f6a"
 
+    HARDWARE_DISPLAY_NAMES: Dict[str, str] = {
+        "RC06": "Xiaomi Router BE7000",
+        "RN02": "Xiaomi Router BE6500",
+        "RD08": "Xiaomi Router BE6500 Pro",
+        "RD04": "Xiaomi Router BE3600",
+        "RN04": "Xiaomi Router BE3600",
+        "RD15": "Xiaomi Router BE3600 2.5G",
+        "RC01": "Xiaomi 10G Router",
+        "RA70": "Xiaomi Mi AIoT Router AX9000",
+        "RA72": "Xiaomi Mi AIoT Router AX6000",
+        "RB06": "Redmi Router AX6000",
+        "R3600": "Xiaomi Mi AIoT Router AX3600",
+        "RA69": "Xiaomi Mi Router AX3000",
+        "RA80": "Xiaomi Router AX3000",
+        "RA81": "Redmi Router AX3000",
+        "RA82": "Xiaomi Mi Router AX3000",
+        "RB01": "Xiaomi Router AX3200",
+        "RB03": "Redmi Router AX6S",
+        "RD03": "Xiaomi Router AX3000T",
+        "RA67": "Redmi Router AX5",
+        "RM1800": "Xiaomi Mi Router AX1800",
+        "RA74": "Redmi Router AX5400",
+        "RB04": "Xiaomi Router AX5400",
+    }
+
+    @classmethod
+    def resolve_model_name(cls, info_or_raw: Any, fallback_hw: str = "") -> str:
+        """Zwraca czytelna nazwe modelu routera z init_info, kodu hardware lub ciagu model."""
+        if isinstance(info_or_raw, dict):
+            disp = str(info_or_raw.get("displayName") or "").strip()
+            hw = str(info_or_raw.get("hardware") or fallback_hw or "").strip()
+            mdl = str(info_or_raw.get("model") or "").strip()
+            if disp and disp.upper() != hw.upper():
+                cleaned = disp.replace("Xiaomi路由器", "Xiaomi Router ").replace("小米路由器", "Xiaomi Router ").strip()
+                if cleaned:
+                    return cleaned
+            hw_up = hw.upper()
+            if hw_up in cls.HARDWARE_DISPLAY_NAMES:
+                return cls.HARDWARE_DISPLAY_NAMES[hw_up]
+            if mdl:
+                suffix = mdl.split(".")[-1].upper()
+                if suffix in cls.HARDWARE_DISPLAY_NAMES:
+                    return cls.HARDWARE_DISPLAY_NAMES[suffix]
+            if disp:
+                return disp.replace("Xiaomi路由器", "Xiaomi Router ").replace("小米路由器", "Xiaomi Router ").strip()
+            if hw:
+                return f"Xiaomi Router ({hw_up})"
+            return "Xiaomi Router"
+
+        raw = str(info_or_raw or "").strip()
+        if not raw:
+            hw_up = str(fallback_hw or "").strip().upper()
+            return cls.HARDWARE_DISPLAY_NAMES.get(hw_up, f"Xiaomi Router ({hw_up})" if hw_up else "Xiaomi Router")
+        cleaned = raw.replace("Xiaomi路由器", "Xiaomi Router ").replace("小米路由器", "Xiaomi Router ").strip()
+        up = cleaned.upper()
+        if up in cls.HARDWARE_DISPLAY_NAMES:
+            return cls.HARDWARE_DISPLAY_NAMES[up]
+        if up.startswith("XIAOMI.ROUTER."):
+            suf = up.split(".")[-1]
+            if suf in cls.HARDWARE_DISPLAY_NAMES:
+                return cls.HARDWARE_DISPLAY_NAMES[suf]
+        return cleaned
+
     def __init__(self, ip: Optional[str] = None):
         self.ip = ip or self.discover_gateway()
         self.stok: Optional[str] = None
@@ -27,6 +91,8 @@ class MiWiFiClient:
         self.device_id: Optional[str] = None
         self.new_encrypt_mode: int = 0
         self.connected: bool = False
+        self._nat_ns: Optional[str] = None
+        self._ddns_mode: Optional[str] = None
 
     @staticmethod
     def discover_gateway() -> str:
@@ -35,6 +101,8 @@ class MiWiFiClient:
             res = subprocess.run(
                 ["ipconfig"],
                 capture_output=True,
+                stdin=subprocess.DEVNULL,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                 encoding="cp852",
                 errors="ignore"
             )
@@ -60,8 +128,12 @@ class MiWiFiClient:
             self.device_id = data.get("id") or data.get("routerId")
             return data
 
+    def has_features_dict(self) -> bool:
+        """Sprawdza, czy init_info routera wystawia slownik features (modele Wi-Fi 7 jak BE7000/BE6500)."""
+        return isinstance(self.init_info, dict) and isinstance(self.init_info.get("features"), dict)
+
     def get_feature(self, category: str, key: str, default: Any = None) -> Any:
-        """Zwraca flagę sprzętową/funkcjonalną z init_info.features (np. apps.nfc, wifi.mlo, wifi.split5g)."""
+        """Zwraca flage sprzetowa/funkcjonalna z init_info.features (np. apps.nfc, wifi.mlo, wifi.split5g)."""
         feats = self.init_info.get("features", {}) if isinstance(self.init_info, dict) else {}
         cat = feats.get(category, {}) if isinstance(feats, dict) else {}
         return cat.get(key, default) if isinstance(cat, dict) else default
@@ -253,6 +325,9 @@ class MiWiFiClient:
             return False
         self.init_info = {}
         self.device_id = None
+        self.new_encrypt_mode = 0
+        self._nat_ns = None
+        self._ddns_mode = None
         self.stok = token
         # Test czy token jest ważny
         try:
@@ -275,6 +350,9 @@ class MiWiFiClient:
         # Zawsze pobierz świeże init_info (zapobiega używaniu cache z innego routera na tym samym IP)
         self.init_info = {}
         self.device_id = None
+        self.new_encrypt_mode = 0
+        self._nat_ns = None
+        self._ddns_mode = None
         self.probe()
 
         # Wyciągnięcie deviceId jeśli nie ma w init_info
@@ -422,17 +500,70 @@ class MiWiFiClient:
 
     # --- Przekierowanie Portów, DMZ i UPnP ---
 
+    def _nat_namespaces(self) -> List[str]:
+        """Zwraca uporzadkowana liste przestrzeni nazw NAT/DMZ:
+        - Wi-Fi 7 (z init_info.features): najpierw xqsystem, fallback xqnetwork
+        - Wi-Fi 6 (bez init_info.features, np. AX6000/AX3600/AX3200/AX3000): najpierw xqnetwork, fallback xqsystem
+        """
+        if self._nat_ns in ("xqsystem", "xqnetwork"):
+            other = "xqnetwork" if self._nat_ns == "xqsystem" else "xqsystem"
+            return [self._nat_ns, other]
+        if self.has_features_dict():
+            return ["xqsystem", "xqnetwork"]
+        return ["xqnetwork", "xqsystem"]
+
+    def _nat_request(self, action: str, method: str = "GET", data: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """Wywoluje endpoint NAT/DMZ z automatyczna detekcja przestrzeni xqsystem vs xqnetwork."""
+        last_err: Optional[Exception] = None
+        last_res: Optional[Dict[str, Any]] = None
+        clean_act = action.lstrip("/")
+        for ns in self._nat_namespaces():
+            try:
+                res = self.api_request(f"api/{ns}/{clean_act}", method=method, data=data)
+                if isinstance(res, dict):
+                    code = res.get("code")
+                    if code == 0:
+                        self._nat_ns = ns
+                        return res
+                    if code != 404:
+                        return res
+                    last_res = res
+            except urllib.error.HTTPError as e:
+                if e.code != 404:
+                    raise
+                last_err = e
+                continue
+            except Exception:
+                if method.upper() != "GET":
+                    raise
+                raise
+        if last_res is not None:
+            return last_res
+        if last_err is not None:
+            raise last_err
+        return {"code": -1, "error": "NAT endpoint unavailable"}
+
+    def _apply_nat_redirect(self) -> None:
+        """Apply once; a timeout does not prove that the router did not act."""
+        ns = self._nat_namespaces()[0]
+        try:
+            res = self.api_request(f"api/{ns}/redirect_apply", method="GET")
+        except Exception as exc:
+            raise RuntimeError("Router przyjął zmianę NAT, ale nie potwierdził jej aktywacji; sprawdź stan reguł przed ponowieniem") from exc
+        if not isinstance(res, dict) or res.get("code") != 0:
+            raise RuntimeError("Router przyjął zmianę NAT, ale nie potwierdził jej aktywacji; sprawdź stan reguł przed ponowieniem")
+
     def get_port_forward_single(self) -> Dict[str, Any]:
         """Pobiera listę przekierowań pojedynczych portów."""
         try:
-            return self.api_request("api/xqsystem/portforward?ftype=1")
+            return self._nat_request("portforward?ftype=1")
         except Exception as e:
             return {"error": str(e), "list": []}
 
     def get_port_forward_range(self) -> Dict[str, Any]:
         """Pobiera listę przekierowań zakresów portów."""
         try:
-            return self.api_request("api/xqsystem/portforward?ftype=2")
+            return self._nat_request("portforward?ftype=2")
         except Exception as e:
             return {"error": str(e), "list": []}
 
@@ -442,16 +573,18 @@ class MiWiFiClient:
         range_pf = self.get_port_forward_range()
         dmz = self.get_dmz()
         upnp = self.get_upnp()
+        if any(not isinstance(item, dict) or item.get("error") or item.get("code", 0) != 0 or not isinstance(item.get("list"), list) for item in (single, range_pf)):
+            return {"code": -1, "error": "Nie udało się odczytać pełnej listy przekierowań"}
         return {
             "code": 0,
             "single": single.get("list", []) if isinstance(single, dict) else [],
             "range": range_pf.get("list", []) if isinstance(range_pf, dict) else [],
             "dmz": dmz if isinstance(dmz, dict) else {},
             "upnp": upnp if isinstance(upnp, dict) else {},
-            "lanmask": single.get("lanmask", "255.255.255.0")
+            "lanmask": single.get("lanmask", "255.255.255.0") if isinstance(single, dict) else "255.255.255.0",
         }
 
-    def add_port_redirect(self, name: str, ip: str, sport: int, dport: int, proto: int = 1, force: int = 1) -> Dict[str, Any]:
+    def add_port_redirect(self, name: str, ip: str, sport: int, dport: int, proto: int = 1, force: int = 0) -> Dict[str, Any]:
         """Dodaje lub aktualizuje regułę przekierowania pojedynczego portu (proto: 1=TCP, 2=UDP, 3=ALL)."""
         data = {
             "name": name,
@@ -460,14 +593,14 @@ class MiWiFiClient:
             "dport": str(dport),
             "proto": str(proto)
         }
-        res = self.api_request("api/xqsystem/add_redirect", method="POST", data=data)
-        try:
-            self.api_request("api/xqsystem/redirect_apply", method="POST", data={})
-        except Exception:
-            pass
+        if force:
+            data["force"] = "1"
+        res = self._nat_request("add_redirect", method="POST", data=data)
+        if res.get("code") == 0:
+            self._apply_nat_redirect()
         return res
 
-    def add_range_redirect(self, name: str, ip: str, fport: int, tport: int, proto: int = 1, force: int = 1) -> Dict[str, Any]:
+    def add_range_redirect(self, name: str, ip: str, fport: int, tport: int, proto: int = 1, force: int = 0) -> Dict[str, Any]:
         """Dodaje lub aktualizuje regułę przekierowania zakresu portów (fport=od, tport=do)."""
         data = {
             "name": name,
@@ -476,11 +609,11 @@ class MiWiFiClient:
             "tport": str(tport),
             "proto": str(proto)
         }
-        res = self.api_request("api/xqsystem/add_range_redirect", method="POST", data=data)
-        try:
-            self.api_request("api/xqsystem/redirect_apply", method="POST", data={})
-        except Exception:
-            pass
+        if force:
+            data["force"] = "1"
+        res = self._nat_request("add_range_redirect", method="POST", data=data)
+        if res.get("code") == 0:
+            self._apply_nat_redirect()
         return res
 
     def delete_redirect(self, port: int, proto: Optional[int] = None) -> Dict[str, Any]:
@@ -488,29 +621,27 @@ class MiWiFiClient:
         data = {"port": str(port)}
         if proto is not None:
             data["proto"] = str(proto)
-        res = self.api_request("api/xqsystem/delete_redirect", method="POST", data=data)
-        try:
-            self.api_request("api/xqsystem/redirect_apply", method="POST")
-        except Exception:
-            pass
+        res = self._nat_request("delete_redirect", method="POST", data=data)
+        if res.get("code") == 0:
+            self._apply_nat_redirect()
         return res
 
     def get_dmz(self) -> Dict[str, Any]:
         """Pobiera status strefy DMZ."""
         try:
-            return self.api_request("api/xqsystem/dmz")
+            return self._nat_request("dmz")
         except Exception as e:
             return {"error": str(e)}
 
     def set_dmz(self, ip: str) -> Dict[str, Any]:
         """Włącza DMZ i ustawia docelowy adres IP."""
-        return self.api_request("api/xqsystem/set_dmz", method="POST", data={"ip": ip})
+        return self._nat_request("set_dmz", method="POST", data={"ip": ip})
 
     def disable_dmz(self) -> Dict[str, Any]:
         """Wyłącza strefę DMZ."""
-        res = self.api_request("api/xqsystem/dmz_off")
+        res = self._nat_request("dmz_off")
         try:
-            self.api_request("api/xqsystem/dmz_reload")
+            self._nat_request("dmz_reload")
         except Exception:
             pass
         return res
@@ -571,11 +702,26 @@ class MiWiFiClient:
         "3322.org": 3, "pubyun.com": 3, "pubyun": 3,
         "alidns.com": 4, "alidns": 4,
         "dnspod": 5, "dnspod.cn": 5,
-        "huawei": 6, "huaweicloud": 6,
-        "baidu": 7,
+        "huawei": 6, "huaweicloud": 6, "huaweicloud.com": 6,
+        "baidu": 7, "baidu.com": 7,
         "cloudflare.com": 8, "cloudflare": 8,
         "dyndns.com": 9, "dyndns": 9,
     }
+
+    DDNS_LEGACY_PROVIDER_IDS = {
+        "no-ip.com": 1, "no-ip": 1, "noip": 1,
+        "oray.com": 2, "oray": 2,
+        "3322.org": 3, "pubyun.com": 3, "pubyun": 3,
+        "dyndns.com": 4, "dyndns": 4,
+    }
+
+    def is_legacy_ddns(self) -> bool:
+        """Starsze firmware Wi-Fi 6 (bez features) uzywa add_server/del_server/server_switch i ID 1..4."""
+        if self._ddns_mode == "legacy":
+            return True
+        if self._ddns_mode == "modern":
+            return False
+        return not self.has_features_dict()
 
     def get_ddns(self) -> Dict[str, Any]:
         """Pobiera listę skonfigurowanych usług DDNS."""
@@ -586,7 +732,27 @@ class MiWiFiClient:
 
     def set_ddns_switch(self, service_id: int, on: int) -> Dict[str, Any]:
         """Włącza (1) lub wyłącza (0) daną usługę DDNS."""
-        return self.api_request(f"api/xqnetwork/ddns_switch?id={service_id}&on={on}")
+        ep_order = (
+            ["server_switch", "ddns_switch"]
+            if self.is_legacy_ddns()
+            else ["ddns_switch", "server_switch"]
+        )
+        last_err: Optional[Exception] = None
+        for idx, ep in enumerate(ep_order):
+            try:
+                res = self.api_request(f"api/xqnetwork/{ep}?id={service_id}&on={on}")
+                if isinstance(res, dict) and res.get("code") == 0:
+                    self._ddns_mode = "legacy" if ep == "server_switch" else "modern"
+                    return res
+                if not isinstance(res, dict) or res.get("code") != 404 or idx == len(ep_order) - 1:
+                    return res
+            except urllib.error.HTTPError as e:
+                if e.code != 404:
+                    raise
+                last_err = e
+        if last_err:
+            raise last_err
+        return {"code": -1}
 
     def reload_ddns(self, service_id: Optional[int] = None) -> Dict[str, Any]:
         """Wymusza natychmiastowe odświeżenie adresu IP dla aktywnych usług DDNS."""
@@ -594,7 +760,27 @@ class MiWiFiClient:
 
     def delete_ddns(self, service_id: int) -> Dict[str, Any]:
         """Usuwa usługę DDNS."""
-        return self.api_request(f"api/xqnetwork/ddns_del?id={service_id}")
+        ep_order = (
+            ["del_server", "ddns_del"]
+            if self.is_legacy_ddns()
+            else ["ddns_del", "del_server"]
+        )
+        last_err: Optional[Exception] = None
+        for idx, ep in enumerate(ep_order):
+            try:
+                res = self.api_request(f"api/xqnetwork/{ep}?id={service_id}")
+                if isinstance(res, dict) and res.get("code") == 0:
+                    self._ddns_mode = "legacy" if ep == "del_server" else "modern"
+                    return res
+                if not isinstance(res, dict) or res.get("code") != 404 or idx == len(ep_order) - 1:
+                    return res
+            except urllib.error.HTTPError as e:
+                if e.code != 404:
+                    raise
+                last_err = e
+        if last_err:
+            raise last_err
+        return {"code": -1}
 
     def add_ddns(
         self,
@@ -609,7 +795,7 @@ class MiWiFiClient:
         wanindex: int = 1,
         iptype: int = 0,
     ) -> Dict[str, Any]:
-        """Dodaje nową usługę DDNS zgodnie z oficjalnym LuCI (numeryczne id dostawcy 1..9)."""
+        """Dodaje nową usługę DDNS (Wi-Fi 7: ddns_add ID 1..9; Wi-Fi 6 legacy: add_server ID 1..4)."""
         src = dict(data) if isinstance(data, dict) else {}
         if service is not None:
             src["service"] = service
@@ -620,33 +806,102 @@ class MiWiFiClient:
         if password is not None:
             src["password"] = password
 
-        prov_raw = str(src.get("id") or src.get("service") or src.get("servicename") or "2").strip().lower()
-        if prov_raw.isdigit():
-            prov_id = int(prov_raw)
-        else:
-            prov_id = self.DDNS_PROVIDER_IDS.get(prov_raw, 2)
-
+        prov_raw = str(src.get("service") or src.get("servicename") or src.get("id") or "no-ip.com").strip().lower()
         uname = str(src.get("username") or "").strip()
-        if prov_id == 8 and not uname:
-            uname = "Bearer"
 
-        payload = {
-            "id": str(prov_id),
-            "username": uname,
-            "password": str(src.get("password") or ""),
-            "domain": str(src.get("domain") or ""),
-            "wanindex": str(src.get("wanindex", wanindex)),
-            "iptype": str(src.get("iptype", iptype)),
-            "checkinterval": str(src.get("checkinterval", checkinterval)),
-            "forceinterval": str(src.get("forceinterval", forceinterval)),
-            "enable": str(src.get("enable", 1)),
-        }
-        return self.api_request("api/xqnetwork/ddns_add", method="POST", data=payload)
+        def _build_modern_payload() -> Dict[str, str]:
+            if prov_raw.isdigit():
+                pid = int(prov_raw)
+            else:
+                if prov_raw not in self.DDNS_PROVIDER_IDS:
+                    raise ValueError(f"Nieznany dostawca DDNS: {prov_raw}")
+                pid = self.DDNS_PROVIDER_IDS[prov_raw]
+            u_val = "Bearer" if (pid == 8 and not uname) else uname
+            return {
+                "id": str(pid),
+                "username": u_val,
+                "password": str(src.get("password") or ""),
+                "domain": str(src.get("domain") or ""),
+                "wanindex": str(src.get("wanindex", wanindex)),
+                "iptype": str(src.get("iptype", iptype)),
+                "checkinterval": str(src.get("checkinterval", checkinterval)),
+                "forceinterval": str(src.get("forceinterval", forceinterval)),
+                "enable": str(src.get("enable", 1)),
+            }
+
+        def _build_legacy_payload() -> Dict[str, str]:
+            if prov_raw.isdigit():
+                pid = int(prov_raw)
+                if pid not in (1, 2, 3, 4):
+                    raise ValueError(
+                        "Starsze firmware Xiaomi (Wi-Fi 6) obsluguje tylko dostawcow DDNS: No-IP (1), Oray (2), PubYun/3322 (3), DynDNS (4)."
+                    )
+            else:
+                if prov_raw not in self.DDNS_LEGACY_PROVIDER_IDS:
+                    raise ValueError(
+                        f"Dostawca '{prov_raw}' nie jest obslugiwany na tym firmware Wi-Fi 6 (dostepni: no-ip.com, dyndns.com, oray.com, pubyun.com / 3322.org)."
+                    )
+                pid = self.DDNS_LEGACY_PROVIDER_IDS[prov_raw]
+            return {
+                "id": str(pid),
+                "username": uname,
+                "password": str(src.get("password") or ""),
+                "domain": str(src.get("domain") or ""),
+                "checkinterval": str(src.get("checkinterval", checkinterval)),
+                "forceinterval": str(src.get("forceinterval", forceinterval)),
+                "enable": str(src.get("enable", 1)),
+            }
+
+        if self.is_legacy_ddns():
+            payload_leg = _build_legacy_payload()
+            qs = urllib.parse.urlencode(payload_leg)
+            try:
+                res = self.api_request(f"api/xqnetwork/add_server?{qs}", method="GET")
+                if isinstance(res, dict) and res.get("code") == 0:
+                    self._ddns_mode = "legacy"
+                    return res
+                return res
+            except urllib.error.HTTPError as exc:
+                if exc.code != 404:
+                    raise
+                # Numeric provider IDs differ between legacy and modern firmware.
+                if prov_raw.isdigit():
+                    raise ValueError("Nie można bezpiecznie przenieść liczbowego ID dostawcy DDNS między wariantami firmware") from exc
+                res2 = self.api_request("api/xqnetwork/ddns_add", method="POST", data=_build_modern_payload())
+                if isinstance(res2, dict) and res2.get("code") == 0:
+                    self._ddns_mode = "modern"
+                return res2
+        else:
+            payload_mod = _build_modern_payload()
+            try:
+                res = self.api_request("api/xqnetwork/ddns_add", method="POST", data=payload_mod)
+                if isinstance(res, dict) and res.get("code") == 0:
+                    self._ddns_mode = "modern"
+                    return res
+                return res
+            except urllib.error.HTTPError as exc:
+                if exc.code != 404:
+                    raise
+                if prov_raw.isdigit():
+                    raise ValueError("Nie można bezpiecznie przenieść liczbowego ID dostawcy DDNS między wariantami firmware") from exc
+                payload_leg = _build_legacy_payload()
+                qs = urllib.parse.urlencode(payload_leg)
+                res2 = self.api_request(f"api/xqnetwork/add_server?{qs}", method="GET")
+                if isinstance(res2, dict) and res2.get("code") == 0:
+                    self._ddns_mode = "legacy"
+                return res2
 
     def edit_ddns(self, service_id: int, data: Dict[str, Any]) -> Dict[str, Any]:
         """Modyfikuje istniejącą usługę DDNS."""
         payload = dict(data)
         payload["id"] = str(service_id)
+        if self.is_legacy_ddns():
+            qs = urllib.parse.urlencode(payload)
+            try:
+                return self.api_request(f"api/xqnetwork/ddns_edit?{qs}", method="GET")
+            except urllib.error.HTTPError as exc:
+                if exc.code != 404:
+                    raise
         return self.api_request("api/xqnetwork/ddns_edit", method="POST", data=payload)
 
     # --- VPN (Klient VPN i Smart VPN) ---
@@ -867,36 +1122,12 @@ class MiWiFiClient:
             return {"code": -1, "error": "Brak aktywnego połączenia"}
         if not HAVE_CRYPTO:
             return {"code": -2, "error": "Brak biblioteki cryptography w środowisku Python"}
+        if not self.init_info or self.init_info.get("code", 0) != 0 or str(self.init_info.get("newEncryptMode")) not in ("0", "1"):
+            return {"code": -3, "error": "Nie można potwierdzić trybu zmiany hasła routera; operację wstrzymano"}
 
-        # deviceId (klient MAC lub fallback neutralny)
-        device_mac = self.device_id or "00:00:00:00:00:00"
-        nonce = f"0_{device_mac}_{int(time.time())}_{random.randint(1000, 9999)}"
-        key_str = self.PUBLIC_KEY
-        iv_bytes = bytes.fromhex("64175472480004614961023454661220")
-
-        # oldPwd
-        old_hash = hashlib.sha256((old_pwd + key_str).encode("utf-8")).hexdigest()
-        old_pwd_val = hashlib.sha256((nonce + old_hash).encode("utf-8")).hexdigest()
-
-        # newPwd (AES SHA-1)
-        k_sha1 = hashlib.sha1((old_pwd + key_str).encode("utf-8")).hexdigest()[:32]
-        k_bytes_1 = bytes.fromhex(k_sha1)
-        p_sha1 = hashlib.sha1((new_pwd + key_str).encode("utf-8")).hexdigest().encode("utf-8")
-        padder1 = padding.PKCS7(128).padder()
-        padded1 = padder1.update(p_sha1) + padder1.finalize()
-        cipher1 = Cipher(algorithms.AES(k_bytes_1), modes.CBC(iv_bytes))
-        enc1 = cipher1.encryptor()
-        new_pwd_aes = base64.b64encode(enc1.update(padded1) + enc1.finalize()).decode("utf-8")
-
-        # newPwd256 (AES SHA-256)
-        k_sha256 = hashlib.sha256((old_pwd + key_str).encode("utf-8")).hexdigest()[:32]
-        k_bytes_256 = bytes.fromhex(k_sha256)
-        p_sha256 = hashlib.sha256((new_pwd + key_str).encode("utf-8")).hexdigest().encode("utf-8")
-        padder256 = padding.PKCS7(128).padder()
-        padded256 = padder256.update(p_sha256) + padder256.finalize()
-        cipher256 = Cipher(algorithms.AES(k_bytes_256), modes.CBC(iv_bytes))
-        enc256 = cipher256.encryptor()
-        new_pwd_256_aes = base64.b64encode(enc256.update(padded256) + enc256.finalize()).decode("utf-8")
+        nonce = self._build_nonce()
+        old_pwd_val = self._hash_old_pwd(old_pwd, nonce)
+        new_pwd_aes, new_pwd_256_aes = self._encrypt_new_pwds(old_pwd, new_pwd)
 
         data = {
             "nonce": nonce,
@@ -911,16 +1142,38 @@ class MiWiFiClient:
         q = urllib.parse.urlencode({"keys": keys})
         return self.api_request(f"api/misystem/c_backup?{q}", method="GET", timeout=20)
 
-    def download_official_backup(self, filename: str, output_path: str) -> bool:
-        """Pobiera wygenerowany plik kopii zapasowej z routera i zapisuje go na dysku."""
-        if not self.stok or not filename:
+    def download_official_backup(self, filename_or_res: Any, output_path: str) -> bool:
+        """Download only a router-provided backup path from the connected host."""
+        if not self.stok or not filename_or_res:
             return False
-        clean_file = str(filename).lstrip("/")
-        url = f"http://{self.ip}/cgi-bin/luci/;stok={self.stok}/api/misystem/c_download/{clean_file}"
-        req = urllib.request.Request(url, headers={"User-Agent": "MiWiFi-Manager/1.0"})
-        with urllib.request.urlopen(req, timeout=20) as r:
-            with open(output_path, "wb") as f:
-                f.write(r.read())
+        data = filename_or_res if isinstance(filename_or_res, dict) else {"file": filename_or_res}
+        raw_url = str(data.get("url") or "").strip()
+        filename = str(data.get("file") or "").strip()
+        if raw_url:
+            if raw_url.startswith("/"):
+                url = urllib.parse.urljoin(f"http://{self.ip}/", raw_url)
+            elif "://" not in raw_url:
+                url = "http://" + raw_url
+            else:
+                url = raw_url
+            parsed = urllib.parse.urlsplit(url)
+            if parsed.scheme != "http" or parsed.netloc != self.ip or parsed.query or parsed.fragment:
+                raise ValueError("Niepoprawny adres kopii routera")
+            path = parsed.path
+            if not re.fullmatch(r"/download/[A-Za-z0-9_-][A-Za-z0-9._-]*", path) or ".." in path:
+                raise ValueError("Niepoprawna ścieżka kopii routera")
+        else:
+            if not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9._-]*", filename) or ".." in filename:
+                raise ValueError("Niepoprawna nazwa kopii routera")
+            path = f"/cgi-bin/luci/;stok={self.stok}/api/misystem/c_download/{filename}"
+        class NoRedirect(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, req, fp, code, msg, headers, newurl):
+                return None
+        req = urllib.request.Request(f"http://{self.ip}{path}", headers={"User-Agent": "MiWiFi-Manager/1.0"})
+        with urllib.request.build_opener(NoRedirect).open(req, timeout=20) as r:
+            data_bytes = r.read()
+        with open(output_path, "wb") as f:
+            f.write(data_bytes)
         return True
 
     def upload_official_backup(self, file_path: str) -> Dict[str, Any]:
@@ -1184,7 +1437,17 @@ class MiWiFiClient:
                 if not isinstance(item, dict) or not item.get("domain"):
                     continue
                 try:
-                    res = self.add_ddns(item)
+                    restore_item = dict(item)
+                    provider = str(restore_item.get("service") or restore_item.get("servicename") or "").strip()
+                    if not provider or provider.isdigit():
+                        raise ValueError("Nieznany dostawca DDNS w kopii; identyfikator wpisu nie potwierdza dostawcy")
+                    enabled = restore_item.get("enabled", restore_item.get("on", restore_item.get("enable")))
+                    if str(enabled) not in ("0", "1"):
+                        raise ValueError("Nieznany stan usługi DDNS w kopii")
+                    restore_item["enable"] = str(enabled)
+                    if not restore_item.get("password") or (not restore_item.get("username") and provider.lower() not in ("cloudflare", "cloudflare.com")):
+                        raise ValueError("Brak danych logowania DDNS w kopii")
+                    res = self.add_ddns(restore_item)
                     if res.get("code") == 0:
                         ok_cnt += 1
                     else:
@@ -1817,8 +2080,33 @@ class MiWiFiClient:
         st = "1" if enabled else "0"
         return self.api_request("api/xqnetwork/set_nfc_status", method="POST", data={"nfc_enable": st})
 
+    def get_miscan_switch(self) -> Dict[str, Any]:
+        """Pobiera stan skanowania inteligentnej anteny AIoT (xqnetwork/get_miscan_switch)."""
+        try:
+            return self.api_request("api/xqnetwork/get_miscan_switch")
+        except Exception as e:
+            return {"error": str(e)}
+
+    def set_miscan_switch(self, enabled: int) -> Dict[str, Any]:
+        """Wlacza (1) lub wylacza (0) skanowanie AIoT Smart Antenna (xqnetwork/miscan_switch)."""
+        return self.api_request("api/xqnetwork/miscan_switch", method="POST", data={"on": str(1 if enabled else 0), "isDFS": "0"})
+
+    def get_wan_port_status(self, mode: str = "2.5G") -> Dict[str, Any]:
+        """Pobiera status portu WAN 2.5G/1G (np. AX6000 RA72: xqnetwork/get_wan_port_status)."""
+        try:
+            q = urllib.parse.urlencode({"mode": mode})
+            return self.api_request(f"api/xqnetwork/get_wan_port_status?{q}")
+        except Exception as e:
+            return {"error": str(e)}
+
+    def set_wan_lan_swap(self, mode: str = "2.5G") -> Dict[str, Any]:
+        """Przelacza role portu 2.5G WAN/1G WAN w modelach takich jak AX6000 RA72."""
+        return self.api_request("api/xqnetwork/set_wan_lan_swap", method="POST", data={"mode": mode}, timeout=15)
+
     def get_ps_services_summary(self) -> Dict[str, Any]:
         """Pobiera zbiorczy status wszystkich 4 usług portów fizycznych."""
+        if not self.has_features_dict():
+            return {}
         res = {}
         for s in ["multiwan", "lag", "iptv", "game"]:
             try:
@@ -1868,7 +2156,8 @@ class MiWiFiClient:
             "vpn_status": {},
             "smartvpn": {},
             "ps_map": {},
-            "ps_services": {}
+            "ps_services": {},
+            "miscan": {}
         }
 
         # Bezpieczne pobieranie poszczególnych modułów
@@ -1902,6 +2191,7 @@ class MiWiFiClient:
             ("smartvpn", self.get_smartvpn_info),
             ("ps_map", self.get_ps_map),
             ("ps_services", self.get_ps_services_summary),
+            ("miscan", self.get_miscan_switch),
             ("country_code", self.get_country_code),
             ("rom_update", self.check_firmware_update),
             ("sys_time", self.get_sys_time)

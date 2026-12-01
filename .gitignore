@@ -13,6 +13,7 @@ dist/
 !Xiaomi_Router_Manager_v1.0.8.spec
 !Xiaomi_Router_Manager_v1.0.9.spec
 !Xiaomi_Router_Manager_v1.1.0.spec
+!Xiaomi_Router_Manager_v1.2.0.spec
 
 # User local data & sensitive snapshots (passwords, MACs, tokens)
 settings.json
@@ -44,3 +45,14 @@ local.properties
 *.apk
 *.aab
 
+
+# Local secrets and databases
+.env
+.env.*
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.db
+*.sqlite
+*.sqlite3

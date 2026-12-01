@@ -18,7 +18,7 @@
         <div class="logo-box">
           <span class="logo-icon">📶</span>
           <div class="logo-text">
-            <span class="logo-title">Xiaomi Router Manager <span class="version-badge">v1.1.0</span></span>
+            <span class="logo-title">Xiaomi Router Manager <span class="version-badge">v1.2.0</span></span>
             <span class="logo-subtitle" id="header-model-badge">BE7000 / BE6500 / AX3600</span>
           </div>
         </div>
@@ -162,7 +162,7 @@
             <span class="wiz-icon">🪄</span>
             <span class="wiz-text">Kreator Szybkiego Startu</span>
           </button>
-          <div class="drawer-version-footer">XRM Mobile v1.1.0</div>
+          <div class="drawer-version-footer">XRM Mobile v1.2.0</div>
         </div>
       </nav>
     </aside>
@@ -425,7 +425,7 @@
             <div id="wan-sec-pppoe" class="form-section hidden">
               <div class="form-group">
                 <label class="form-label">Nazwa użytkownika PPPoE (Login):</label>
-                <input type="text" id="wan-pppoe-user" class="form-input" placeholder="login@isp.pl">
+                <input type="text" id="wan-pppoe-user" class="form-input" placeholder="user@example.com">
               </div>
               <div class="form-group">
                 <label class="form-label">Hasło PPPoE:</label>
@@ -1194,7 +1194,7 @@
         <div class="grid-2-col">
           <div class="card"><h3>Dynamiczny DNS (DDNS)</h3><div id="ddns-list" class="nat-list">Brak danych</div>
             <h4>Dodaj usługę DDNS</h4><div class="form-group"><label class="form-label">Dostawca</label><select id="ddns-provider" class="form-select"><option>no-ip.com</option><option>cloudflare.com</option><option>dyndns.com</option><option>oray.com</option><option>pubyun.com</option><option>3322.org</option><option>alidns.com</option><option>dnspod.cn</option><option>huaweicloud.com</option><option>baidu.com</option></select></div>
-            <div class="form-group"><label class="form-label">Domena</label><input id="ddns-domain" class="form-input"></div><div class="form-group"><label class="form-label">Nazwa użytkownika</label><input id="ddns-user" class="form-input" placeholder="Dla Cloudflare wpisz Bearer lub zostaw puste"></div><div class="form-group"><label class="form-label">Hasło</label><input id="ddns-password" class="form-input" type="password"></div><button id="ddns-add" class="btn-primary">Dodaj DDNS</button></div>
+            <div class="form-group"><label class="form-label">Domena</label><input id="ddns-domain" class="form-input"></div><div class="form-group"><label class="form-label">Nazwa użytkownika</label><input id="ddns-user" class="form-input" placeholder="Dla Cloudflare: Bearer lub puste (tylko obsługiwane routery)"></div><div class="form-group"><label class="form-label">Hasło</label><input id="ddns-password" class="form-input" type="password"></div><button id="ddns-add" class="btn-primary">Dodaj DDNS</button></div>
           <div class="card"><h3>Klient VPN</h3><p id="vpn-status">Brak danych</p><div id="vpn-list" class="nat-list">Brak danych</div><button id="vpn-disconnect" class="btn-secondary">Rozłącz VPN</button><h4>Dodaj profil VPN</h4>
             <div class="form-group"><label class="form-label">Nazwa profilu</label><input id="vpn-name" class="form-input" placeholder="np. VPN Praca"></div><div class="form-group"><label class="form-label">Protokół</label><select id="vpn-proto" class="form-select"><option>l2tp</option><option>pptp</option></select></div><div class="form-group"><label class="form-label">Serwer</label><input id="vpn-server" class="form-input"></div><div class="form-group"><label class="form-label">Nazwa użytkownika</label><input id="vpn-user" class="form-input"></div><div class="form-group"><label class="form-label">Hasło</label><input id="vpn-password" class="form-input" type="password"></div><label class="checkbox-inline"><input type="checkbox" id="vpn-auto"><span>Automatyczne łączenie</span></label><button id="vpn-add" class="btn-primary">Dodaj VPN</button>
           </div>
@@ -1268,7 +1268,7 @@
           <div id="wiz-pppoe-box" class="form-section hidden">
             <div class="form-group">
               <label class="form-label">Login PPPoE:</label>
-              <input type="text" id="wiz-pppoe-user" class="form-input" placeholder="login@isp.pl">
+              <input type="text" id="wiz-pppoe-user" class="form-input" placeholder="user@example.com">
             </div>
             <div class="form-group">
               <label class="form-label">Hasło PPPoE:</label>

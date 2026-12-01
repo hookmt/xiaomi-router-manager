@@ -241,6 +241,7 @@ const state = {
   
   // Dane routera z API
   initInfo: {},
+  natNamespace: null,
   status: {},
   devices: [],
   binds: [],
@@ -256,8 +257,19 @@ const state = {
   activeEditingIndex: -1
 };
 
+const HARDWARE_DISPLAY_NAMES = { RC06:"Xiaomi Router BE7000", RN02:"Xiaomi Router BE6500", RD08:"Xiaomi Router BE6500 Pro", RD04:"Xiaomi Router BE3600", RN04:"Xiaomi Router BE3600", RD15:"Xiaomi Router BE3600 2.5G", RC01:"Xiaomi 10G Router", RA70:"Xiaomi Mi AIoT Router AX9000", RA72:"Xiaomi Mi AIoT Router AX6000", RB06:"Redmi Router AX6000", R3600:"Xiaomi Mi AIoT Router AX3600", RA69:"Xiaomi Mi Router AX3000", RA80:"Xiaomi Router AX3000", RA81:"Redmi Router AX3000", RA82:"Xiaomi Mi Router AX3000", RB01:"Xiaomi Router AX3200", RB03:"Redmi Router AX6S", RD03:"Xiaomi Router AX3000T", RA67:"Redmi Router AX5", RM1800:"Xiaomi Mi Router AX1800", RA74:"Redmi Router AX5400", RB04:"Xiaomi Router AX5400" };
 function cleanModelName(raw) {
-  return String(raw || "Xiaomi").replace(/Xiaomi路由器/g, "Xiaomi Router ").trim();
+  const cleaned=String(raw || "Xiaomi").replace(/Xiaomi路由器|小米路由器/g, "Xiaomi Router ").trim();
+  const key=cleaned.split(".").pop().toUpperCase();
+  return HARDWARE_DISPLAY_NAMES[key] || cleaned;
+}
+
+function resolveRouterModel(info) {
+  const data=info && typeof info === "object" ? info : {};
+  const hardware=String(data.hardware || "").trim();
+  const display=String(data.displayName || "").trim();
+  if (display && display.toUpperCase() !== hardware.toUpperCase()) return cleanModelName(display);
+  return cleanModelName(hardware || data.model || display || "Xiaomi Router");
 }
 
 function isFactoryReset(initInfo) {
@@ -285,14 +297,43 @@ const DDNS_PROVIDER_IDS = {
   "dyndns": 9, "dyndns.com": 9, "dyn.com": 9
 };
 
-function resolveDdnsProviderId(service) {
-  if (/^\d+$/.test(String(service ?? "").trim())) return Number(service);
-  const key = String(service || "").trim().toLowerCase();
-  if (DDNS_PROVIDER_IDS[key]) return DDNS_PROVIDER_IDS[key];
-  for (const [k, v] of Object.entries(DDNS_PROVIDER_IDS)) {
-    if (key.includes(k)) return v;
+const DDNS_LEGACY_PROVIDER_IDS = {
+  "no-ip.com":1,"no-ip":1,"noip":1,"oray.com":2,"oray":2,
+  "3322.org":3,"3322":3,"pubyun.com":3,"pubyun":3,"dyndns.com":4,"dyndns":4
+};
+function resolveDdnsProviderId(service, legacy=isLegacyRouter()) {
+  const key=String(service ?? "").trim().toLowerCase();
+  const ids=legacy ? DDNS_LEGACY_PROVIDER_IDS : DDNS_PROVIDER_IDS;
+  if (/^\d+$/.test(key)) {
+    const id=Number(key);return (legacy ? id>=1 && id<=4 : id>=1 && id<=9) ? id : null;
   }
-  return 2;
+  if (Object.prototype.hasOwnProperty.call(ids,key)) return ids[key];
+  for(const [name,id] of Object.entries(ids).sort((a,b)=>b[0].length-a[0].length)) if(key.includes(name)) return id;
+  return null;
+}
+function ddnsEnabled(item) {
+  const v=item?.enabled ?? item?.on;
+  return v===0 || v==="0" ? 0 : v===1 || v==="1" ? 1 : null;
+}
+function ddnsSnapshotProvider(item) {
+  // The list record id can identify the service instance rather than its provider.
+  // Only an explicit provider name is safe when restoring across firmware families.
+  const service=String(item?.servicename || item?.service || "").trim();
+  if (!service || /^\d+$/.test(service)) return null;
+  return resolveDdnsProviderId(service, true)!==null || resolveDdnsProviderId(service, false)!==null ? service : null;
+}
+
+async function addDdnsService(item,provider) {
+  const legacy=isLegacyRouter();
+  const id=resolveDdnsProviderId(provider,legacy);
+  if(id===null) throw Error("Nieobsługiwany dostawca DDNS dla tego routera.");
+  const enabled=ddnsEnabled(item);
+  if(enabled===null) throw Error("Brak potwierdzonego stanu usługi DDNS.");
+  const payload={id:String(id),enable:String(enabled),domain:String(item.domain || ""),username:String(item.username || (id===8 && !legacy ? "Bearer" : "")),password:String(item.password || ""),checkinterval:String(item.checkinterval ?? 10),forceinterval:String(item.forceinterval ?? 12)};
+  if(!payload.domain || !payload.username || !payload.password) throw Error("Brak danych wymaganych do dodania DDNS.");
+  if(legacy) return apiRequest(`xqnetwork/add_server?${new URLSearchParams(payload)}`);
+  payload.wanindex=String(item.wanindex ?? 1);payload.iptype=String(item.iptype ?? 0);
+  return apiRequest("xqnetwork/ddns_add","POST",payload);
 }
 
 function extractWanDns(wanDetails) {
@@ -325,7 +366,7 @@ function getRouterRoleInfo() {
   let role = "MASTER / STANDALONE";
   if ([1, 2, 3, 4].includes(netmode)) role = "SATELITA / AP";
   else if (hasSats) role = "MASTER (MESH)";
-  const model = cleanModelName(init.displayName || init.hardware || "Xiaomi Router");
+  const model = resolveRouterModel(init);
   const rname = init.routername || graph.name || "-";
   return { role, model, rname, ip: state.ip, netmode, hasSats };
 }
@@ -481,7 +522,7 @@ function extractStok(text) {
 
 // Logowanie przez gotowy token stok lub pełny link
 async function loginWithStok(stokOrUrl) {
-  state.deviceId = null; state.initInfo = {}; state.topoGraph = {}; state.ledStatus = null;
+  state.deviceId = null; state.initInfo = {}; state.natNamespace = null; state.topoGraph = {}; state.ledStatus = null;
   const token = extractStok(stokOrUrl);
   if (!token) return false;
   state.stok = token;
@@ -508,6 +549,7 @@ async function loginWithPassword(pwd, user = "admin", isInit = false) {
   state.stok = null;
   state.deviceId = null;
   state.initInfo = {};
+  state.natNamespace = null;
   state.topoGraph = {};
   state.ledStatus = null;
   try {
@@ -567,7 +609,7 @@ function setConnected(val) {
 function disconnect() {
   viewLoaded.clear();
   state.wifiRendered = false; state.wanRendered = false; state.deviceId = null;
-  state.initInfo = {}; state.status = {}; state.devices = []; state.binds = [];
+  state.initInfo = {}; state.natNamespace = null; state.status = {}; state.devices = []; state.binds = [];
   state.topoGraph = {}; state.ledStatus = null;
   state.wifiInfo = []; state.wanInfo = {}; state.pendingQosBand = null; state.qosActive = false; state.portServices = {}; state.portsStatus = []; state.portLinks = [];
   const led=document.getElementById("led-switch"), ledSave=document.getElementById("btn-save-led");
@@ -749,7 +791,7 @@ async function fetchBindsAndPorts() {
 // 1. Dashboard (Pulpit) - odwzorowanie 1:1 z gui.py L4795-4858
 function renderDashboardStatus(s, init, wan) {
   // Model, ROM, Czas pracy i ID Routera
-  const model = cleanModelName(init?.displayName || init?.hardware || "Xiaomi");
+  const model = resolveRouterModel(init);
   const hwCode = init?.hardware ? ` (kod ${init.hardware})` : "";
   const fw = `${init?.romversion || "-"} (${init?.countrycode || "-"})`;
   const routerId = init?.routerId || init?.id || s?.hardware?.mac || "-";
@@ -1891,7 +1933,7 @@ async function loadViewData(view) {
       const isEn = state.lang === "en";
       const first = state.wifiInfo[0] || {};
       const hasSilence = getFeature("wifi", "silence_switch", "0") === "1";
-      const hasMlo = getFeature("wifi", "mlo", "1") === "1";
+      const hasMlo = getFeature("wifi", "mlo", "0") === "1";
       const hasSplit5g = getFeature("wifi", "split5g", "0") === "1";
       $id("wifi-adv-silence-row")?.classList.toggle("hidden", !hasSilence);
       $id("wifi-adv-mlo-row")?.classList.toggle("hidden", !hasMlo);
@@ -1943,16 +1985,27 @@ async function loadViewData(view) {
       state.lanInfo = lan; state.lanDhcp = dhcp;
     } else if (view === "ports") {
       const services=["lag","multiwan","iptv","game"];
+      state.portServices={};
+      for (const id of ["lag","dualwan","iptv","game"]) {
+        $id(`btn-save-${id}`).disabled=true;
+        const toggle=$id(`${id}-enabled-chk`);toggle.disabled=true;toggle.checked=false;toggle.indeterminate=true;
+        document.querySelectorAll(`#view-ports #${id}-port-select, #view-ports #${id}-ports-select, #view-ports #${id}-mode-select, #view-ports #${id}-vid-input`).forEach(control=>control.disabled=true);
+      }
       const results=await Promise.allSettled(services.map(service => apiRequest(`misystem/get_ps_service?service=${service}`)));
       const available={};
       services.forEach((service,i) => {
         const r=results[i];
-        if (r.status === "fulfilled" && r.value && (r.value.code === undefined || Number(r.value.code) === 0) && r.value[service] && typeof r.value[service] === "object") available[service]=r.value[service];
+        if (r.status === "fulfilled" && r.value && r.value.code !== undefined && r.value.code !== null && Number(r.value.code) === 0 && readablePortService(service,r.value[service])) available[service]=r.value[service];
       });
       state.portServices=available;
       renderPortsStatus(state.portsStatus || [],state.portLinks || []);
-      for (const [id,service] of [["lag","lag"],["dualwan","multiwan"],["iptv","iptv"],["game","game"]]) $id(`btn-save-${id}`).disabled = available[service]?.enable === undefined;
-      const missing=services.filter(service => available[service]?.enable === undefined);
+      for (const [id,service] of [["lag","lag"],["dualwan","multiwan"],["iptv","iptv"],["game","game"]]) {
+        const ok=readablePortService(service,available[service]);
+        $id(`btn-save-${id}`).disabled=!ok;
+        const toggle=$id(`${id}-enabled-chk`);toggle.disabled=!ok;toggle.indeterminate=!ok;
+        document.querySelectorAll(`#view-ports #${id}-port-select, #view-ports #${id}-ports-select, #view-ports #${id}-mode-select, #view-ports #${id}-vid-input`).forEach(control=>control.disabled=!ok);
+      }
+      const missing=services.filter(service => !readablePortService(service,available[service]));
       $id("ports-read-status").textContent=missing.length ? `Nie udało się odczytać ustawień: ${missing.join(", ")}.` : "";
       const {lag,multiwan:wan,iptv,game}=available;
       if (lag) {
@@ -1975,8 +2028,8 @@ async function loadViewData(view) {
     } else if (view === "nat") {
       // Each part is independent: a failed DMZ or range request must not hide the others.
       const calls=await Promise.allSettled([
-        apiRequest("xqsystem/dmz"), apiRequest("xqsystem/portforward?ftype=1"),
-        apiRequest("xqsystem/portforward?ftype=2"), apiRequest("xqsystem/upnp")
+        natApi("dmz","GET",null,true), natApi("portforward?ftype=1","GET",null,true),
+        natApi("portforward?ftype=2","GET",null,true), apiRequest("xqsystem/upnp")
       ]);
       const available = item => item.status === "fulfilled" && item.value && typeof item.value === "object" && (item.value.code === undefined || Number(item.value.code) === 0) ? item.value : null;
       const [dmz,singleResponse,rangeResponse,upnpResponse]=calls.map(available);
@@ -2014,12 +2067,20 @@ async function loadViewData(view) {
     viewLoaded.add(view);
   } catch (e) { console.warn("Nie udało się odczytać danych widoku", view); }
 }
+function validBinaryState(value) { return value===0 || value===1 || value==="0" || value==="1"; }
+function readablePortService(name, value) {
+  if (!value || typeof value !== "object" || !validBinaryState(value.enable)) return false;
+  if (name === "lag") return (String(value.ports || "").match(/\d+/g) || []).length >= 2 && [1,2,"1","2"].includes(value.mode);
+  if (name === "multiwan") return Array.isArray(value.port_map) && value.port_map.some(p=>p?.name === "WAN2" && p.port) && value.policy && [0,1,"0","1"].includes(value.policy.mode);
+  if (name === "iptv" || name === "game") return Boolean(value.ports);
+  return false;
+}
 function validIPv4(s) { return /^(?:\d{1,3}\.){3}\d{1,3}$/.test(s) && s.split(".").every(n => Number(n) <= 255); }
 async function sendChange(view, endpoint, payload, question, method = "POST") {
   if (!state.connected || !viewLoaded.has(view)) { alert("Najpierw odczytaj bieżące ustawienia tego widoku z routera."); return false; }
   if (!confirm(question)) return false;
   try {
-    const result = await apiRequest(endpoint, method, payload);
+    const result = view === "nat" ? await natApi(endpoint.replace(/^xq(?:system|network)\//,""),method,payload,false) : await apiRequest(endpoint, method, payload);
     if (result.code !== 0) throw Error(result.msg || `kod ${result.code}`);
     alert("Router potwierdził zapis."); viewLoaded.delete(view); await loadViewData(view); return true;
   } catch (e) { alert("Nie udało się potwierdzić zmiany: " + e.message); return false; }
@@ -2228,7 +2289,7 @@ function setupAdditionalControls() {
   });
   for (const name of ["lag","dualwan","iptv","game"]) $id(`btn-save-${name}`).addEventListener("click", () => {
     const service=name === "dualwan" ? "multiwan" : name;
-    if (!state.connected || state.portServices?.[service]?.enable === undefined) return alert("Najpierw odczytaj ustawienia wybranej funkcji portów.");
+    if (!state.connected || !readablePortService(service,state.portServices?.[service])) return alert("Najpierw odczytaj pełne ustawienia wybranej funkcji portów.");
     const enable=$id(`${name}-enabled-chk`).checked ? 1 : 0;
     const payload={service:name === "dualwan" ? "multiwan" : name,enable};
     if (name === "lag") { payload.ports=$id("lag-ports-select").value.replace("+"," "); payload.mode=$id("lag-mode-select").value === "lacp" ? 2 : 1; }
@@ -2250,7 +2311,7 @@ function setupAdditionalControls() {
     if (!name || !validIPv4(ip) || !Number.isInteger(sport) || sport<1 || sport>65535 || !Number.isInteger(dport) || dport<1 || dport>65535) return alert("Uzupełnij nazwę, adres IP i numery portów 1-65535.");
     const proto={tcp:1,udp:2,all:3}[$id("nat-proto-select").value];
     if (await sendChange("nat", "xqsystem/add_redirect", {name,ip,sport,dport,proto}, "Dodać przekierowanie portu?")) {
-      try { const res=await apiRequest("xqsystem/redirect_apply", "POST", {}); if (res.code !== 0) alert("Nie udało się potwierdzić aktywacji reguły."); } catch (_) { alert("Nie udało się potwierdzić aktywacji reguły."); }
+      try { await applyNatAfterAccepted(); } catch (e) { alert(e.message); }
     }
   });
   $id("btn-save-qos-band").addEventListener("click", () => {
@@ -2730,7 +2791,7 @@ function setupSystemTools() {
   // Eksport Markdown
   document.getElementById("btn-export-md")?.addEventListener("click", () => {
     const now = new Date().toISOString();
-    const cleanModel = cleanModelName(state.initInfo?.displayName || state.initInfo?.hardware || "Xiaomi Router");
+    const cleanModel = resolveRouterModel(state.initInfo);
     let md = `# Raport Xiaomi Router Manager (${cleanModel})\n\n`;
     md += `- **Data raportu:** ${now}\n`;
     md += `- **Model:** ${cleanModel}\n`;
@@ -2765,10 +2826,50 @@ function natPayload(rule, isRange) {
   return isRange ? {name:rule.name || "",ip:rule.destip || "",fport:src?.f,tport:src?.t,proto} :
     {name:rule.name || "",ip:rule.destip || "",sport:src,dport:rule.destport,proto};
 }
+function isLegacyRouter() {
+  const features=state.initInfo?.features;
+  return !(features && typeof features === "object" && !Array.isArray(features));
+}
+function natNamespaceOrder() {
+  const first=state.natNamespace || (isLegacyRouter() ? "xqnetwork" : "xqsystem");
+  return [first,first === "xqnetwork" ? "xqsystem" : "xqnetwork"];
+}
+async function natApi(action, method="GET", payload=null, readOnly=false) {
+  let lastError;
+  for (const ns of natNamespaceOrder()) {
+    try {
+      const result=await apiRequest(`${ns}/${action}`,method,payload);
+      if (!result || typeof result !== "object") throw Error("Nieprawidłowa odpowiedź routera");
+      if (Number(result.code) === 404) { lastError=Error("Nieobsługiwany endpoint NAT"); continue; }
+      if (result.code !== undefined && result.code !== null && Number(result.code) === 0) state.natNamespace=ns;
+      return result;
+    } catch (error) {
+      if (!readOnly) throw error;
+      lastError=error;
+    }
+  }
+  throw lastError || Error("NAT niedostępny");
+}
 async function natRequest(endpoint, payload) {
-  const result=await apiRequest(endpoint,"POST",payload);
-  if (result.code !== 0) throw Error(result.msg || `kod ${result.code}`);
+  const action=endpoint.replace(/^xq(?:system|network)\//, "");
+  const method=action === "redirect_apply" ? "GET" : "POST";
+  const result=await natApi(action,method,method === "GET" ? null : payload,false);
+  if (Number(result.code) !== 0) throw Error(result.msg || `kod ${result.code}`);
   return result;
+}
+async function applyNatAfterAccepted() {
+  try {
+    const namespace=natNamespaceOrder()[0];
+    const res=await apiRequest(`${namespace}/redirect_apply`,"GET");
+    if (!res || res.code === undefined || res.code === null || Number(res.code)!==0) throw Error();
+  } catch (_) {
+    throw Error("Router przyjął zmianę reguły, ale nie potwierdził jej aktywacji. Reguła mogła już zostać zmieniona; sprawdź stan routera przed ponowieniem.");
+  }
+}
+function prepareNatEdit(original,payload,range) {
+  if (!original) return payload;
+  if (Number(range ? original.fport : original.sport)!==Number(range ? payload.fport : payload.sport) || Number(original.proto)!==Number(payload.proto)) throw Error("Zmiana portu zewnętrznego lub protokołu wymaga osobnego usunięcia starej reguły i dodania nowej.");
+  payload.force=1;return payload;
 }
 async function reloadNat() { viewLoaded.delete("nat"); await loadViewData("nat"); }
 function renderNat() {
@@ -2812,7 +2913,7 @@ async function deleteNat(type, rule) {
   if (!Number.isInteger(Number(port)) || !Number.isInteger(Number(rule.proto))) return alert("Router nie podał danych potrzebnych do usunięcia.");
   try {
     await natRequest("xqsystem/delete_redirect",{port,proto:rule.proto});
-    await natRequest("xqsystem/redirect_apply",{});
+    await applyNatAfterAccepted();
     await reloadNat(); alert("Usunięto przekierowanie.");
   } catch(e) { await reloadNat(); alert("Nie udało się potwierdzić usunięcia: " + e.message); }
 }
@@ -2835,16 +2936,12 @@ function openNatEditor(type, rule = null) {
     if (!confirm("Zapisać przekierowanie na routerze?")) return;
     const payload=range ? {name,ip,fport:first,tport:last,proto} : {name,ip,sport:first,dport:last,proto};
     const addEndpoint=range ? "xqsystem/add_range_redirect" : "xqsystem/add_redirect";
-    let removed=false;
+    try { prepareNatEdit(original,payload,range); }
+    catch(e) { return alert(e.message); }
     try {
-      if (original) { await natRequest("xqsystem/delete_redirect",{port:range ? original.fport : original.sport,proto:original.proto}); removed=true; }
-      try { await natRequest(addEndpoint,payload); }
-      catch(e) {
-        if (removed) { try { await natRequest(addEndpoint,original); } catch(_) { throw Error("Nowa reguła została odrzucona, a przywrócenie poprzedniej nie powiodło się. Sprawdź reguły routera."); } }
-        throw e;
-      }
-      await natRequest("xqsystem/redirect_apply",{}); close(); await reloadNat(); alert("Router potwierdził zapis przekierowania.");
-    } catch(e) { try { if (removed) await natRequest("xqsystem/redirect_apply",{}); } catch(_) {} await reloadNat(); alert("Nie udało się potwierdzić zmiany: " + e.message); }
+      await natRequest(addEndpoint,payload);
+      await applyNatAfterAccepted(); close(); await reloadNat(); alert("Router potwierdził zapis przekierowania.");
+    } catch(e) { await reloadNat(); alert("Nie udało się potwierdzić zmiany. Sprawdź reguły routera przed ponowieniem: " + e.message); }
   });
   if (modal.showModal) modal.showModal(); else modal.setAttribute("open","");
 }
@@ -2870,13 +2967,13 @@ async function buildSnapshot() {
   if (!state.connected) throw Error("Najpierw połącz się z routerem.");
   const hasSilence = getFeature("wifi", "silence_switch", "0") === "1";
   const hasNfc = getFeature("apps", "nfc", "0") === "1";
-  const hasMlo = getFeature("wifi", "mlo", "1") === "1";
+  const hasMlo = getFeature("wifi", "mlo", "0") === "1";
   const hasTask = getFeature("system", "task", "1") !== "0";
   const ledCtrl = getFeature("apps", "LED_control", "1");
   const endpoints={
     status:"misystem/status", wan_info:"xqnetwork/wan_info", lan_info:"xqnetwork/lan_info",
     lan_dhcp:"xqnetwork/lan_dhcp", wifi_detail:"xqnetwork/wifi_detail_all", device_list:"misystem/devicelist",
-    mac_bind:"xqnetwork/macbind_info", dmz:"xqsystem/dmz", upnp:"xqsystem/upnp",
+    mac_bind:"xqnetwork/macbind_info",
     qos:"misystem/qos_info", topo_graph:"misystem/topo_graph", led:"misystem/led",
     ps_map:"misystem/get_ps_map", router_name:"misystem/router_name",
     twt:"xqnetwork/get_twt", miotrelay:"xqnetwork/get_miotrelay_switch",
@@ -2901,29 +2998,39 @@ async function buildSnapshot() {
     }
   }
   if (snap.led) snap.led_status = snap.led;
-  snap.port_forward={single:[],range:[]};
+  for (const key of ["dmz","upnp"]) {
+    try {const res=key === "upnp" ? await apiRequest("xqsystem/upnp") : await natApi(key,"GET",null,true); if(!res || (res.code !== undefined && Number(res.code)!==0)) throw Error(); snap[key]=res;}
+    catch(e) {snap.errors.push(key);}
+  }
+  snap.port_forward={single:null,range:null};
   if (snap.dmz) snap.port_forward.dmz=snap.dmz;
   if (snap.upnp) snap.port_forward.upnp=snap.upnp;
   for(const [key,ftype] of [["single",1],["range",2]]) {
-    try { const res=await apiRequest(`xqsystem/portforward?ftype=${ftype}`); if(!res || (res.code !== undefined && Number(res.code)!==0) || !Array.isArray(res.list)) throw Error(); snap.port_forward[key]=res.list; }
+    try { const res=await natApi(`portforward?ftype=${ftype}`,"GET",null,true); if(!res || (res.code !== undefined && Number(res.code)!==0) || !Array.isArray(res.list)) throw Error(); snap.port_forward[key]=res.list; }
     catch(e) {snap.errors.push(`port_forward_${key}`);}
   }
   snap.ps_services={};
   for(const service of ["multiwan","lag","iptv","game"]) {
-    try {const res=await apiRequest(`misystem/get_ps_service?service=${service}`); if(!res || (res.code!==undefined && Number(res.code)!==0) || !res[service] || res[service].enable===undefined) throw Error(); snap.ps_services[service]=res;}
+    try {const res=await apiRequest(`misystem/get_ps_service?service=${service}`); if(!res || res.code===undefined || res.code===null || Number(res.code)!==0 || !res[service] || !readablePortService(service,res[service])) throw Error(); snap.ps_services[service]=res;}
     catch(e) {snap.errors.push(`ps_${service}`);}
   }
   return snap;
 }
 async function shaPasswordChange(oldPassword,newPassword) {
-  let id=state.deviceId || state.initInfo.id || state.initInfo.routerId;
+  // Re-read the algorithm from this router; a failed init_info must never silently select SHA-1.
+  const fresh=await apiRequest("xqsystem/init_info");
+  if (!fresh || typeof fresh !== "object" || fresh.code === undefined || fresh.code === null || Number(fresh.code)!==0) throw Error("Nie udało się potwierdzić trybu uwierzytelniania routera.");
+  if (![0,1,"0","1"].includes(fresh.newEncryptMode)) throw Error("Router nie potwierdził obsługiwanego trybu uwierzytelniania. Zmiana hasła jest zablokowana.");
+  state.initInfo=fresh;
+  let id=fresh.id || fresh.routerId || state.deviceId;
   if (!id || String(id).includes("/")) {
     try { const html=await requestRaw("/cgi-bin/luci/web"); id=html.match(/deviceId\s*:\s*['"]([^'"]+)['"]/)?.[1]; } catch (_) {}
   }
   if (!id || String(id).includes("/")) id="00:00:00:00:00:00";
   const nonce=`0_${id}_${Math.floor(Date.now()/1000)}_${Math.floor(Math.random()*9000+1000)}`;
-  const oldHash=await digest("SHA-256",oldPassword+PUBLIC_KEY);
-  const oldPwd=await digest("SHA-256",nonce+oldHash);
+  const algorithm=Number(state.initInfo?.newEncryptMode) === 1 ? "SHA-256" : "SHA-1";
+  const oldHash=await digest(algorithm,oldPassword+PUBLIC_KEY);
+  const oldPwd=await digest(algorithm,nonce+oldHash);
   const iv=Uint8Array.from("64175472480004614961023454661220".match(/../g),h=>parseInt(h,16));
   async function encrypted(hashAlg) {
     const keyHex=(await digest(hashAlg,oldPassword+PUBLIC_KEY)).slice(0,32);
@@ -3226,12 +3333,25 @@ function setupSystemEnhancements() {
     try{
       const q=new URLSearchParams({keys:"mi_wifi_info,mi_network_info,mi_lan_info,mi_basic_info"});
       const r=await apiRequest(`misystem/c_backup?${q}`);
-      const fname = String(r.file || "").replace(/^\/+/, "");
-      if(r.code!==0 || !fname || fname.includes("..") || !/^[A-Za-z0-9._\/-]+$/.test(fname)) throw Error(r.msg || (isEn ? "Router did not return a backup file name." : "Router nie podał nazwy kopii."));
+      const path=backupDownloadPath(r,state.ip,state.stok);
       if(!window.AndroidRouter?.saveRouterFile) throw Error(isEn ? "File download requires the Android app." : "Pobieranie pliku wymaga aplikacji Android.");
-      window.AndroidRouter.saveRouterFile(state.ip,`/cgi-bin/luci/;stok=${state.stok}/api/misystem/c_download/${fname}`,`xiaomi_backup_${fileStamp()}.tar.gz`);
+      window.AndroidRouter.saveRouterFile(state.ip,path,`xiaomi_backup_${fileStamp()}.tar.gz`);
     }catch(e){alert((isEn ? "Failed to prepare official backup: " : "Nie udało się przygotować kopii: ")+e.message);}
   };
+}
+
+function backupDownloadPath(r,host,stok) {
+  if(!r || r.code!==0) throw Error(r?.msg || "Backup unavailable");
+  if(r.url) {
+    const raw=String(r.url).trim();
+    const normalized=raw.startsWith("/") ? `http://${host}${raw}` : (/^https?:\/\//i.test(raw) ? raw : `http://${raw}`);
+    const url=new URL(normalized);
+    if(url.protocol!=="http:" || url.host!==host || url.search || url.hash || !/^\/download\/[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(url.pathname) || url.pathname.includes("..")) throw Error("Nieprawidłowa ścieżka kopii routera.");
+    return url.pathname;
+  }
+  const fname=String(r.file || "");
+  if(!/^[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(fname) || fname.includes("..") || !/^[A-Za-z0-9_-]+$/.test(String(stok || ""))) throw Error("Router nie podał prawidłowej nazwy kopii.");
+  return `/cgi-bin/luci/;stok=${stok}/api/misystem/c_download/${fname}`;
 }
 
 function openSelectiveRestore(snapshot) {
@@ -3254,7 +3374,7 @@ function openSelectiveRestore(snapshot) {
     port_forward: validResponse(snapshot.port_forward) && Array.isArray(snapshot.port_forward?.single) && Array.isArray(snapshot.port_forward?.range) && !errors.some(x=>String(x).startsWith("port_forward_")),
     dmz: validResponse(dmzObj) && validSwitch(dmzObj?.status) && (Number(dmzObj.status)===0 || validIPv4(String(dmzObj.ip || dmzObj.lanip || ""))),
     upnp: validResponse(upnpObj) && validSwitch(upnpObj?.status),
-    ps_services: Boolean(snapshot.ps_services && ["multiwan","lag","iptv","game"].some(name=>validResponse(snapshot.ps_services?.[name]) && snapshot.ps_services?.[name]?.[name]?.enable!==undefined)),
+    ps_services: Boolean(snapshot.ps_services && ["multiwan","lag","iptv","game"].some(name=>validResponse(snapshot.ps_services?.[name]) && readablePortService(name,snapshot.ps_services?.[name]?.[name]))),
     qos: validResponse(snapshot.qos) && validSwitch(snapshot.qos?.status?.on) && !errors.includes("qos"),
     ddns: validResponse(snapshot.ddns) && Array.isArray(snapshot.ddns?.list) && snapshot.ddns.list.length > 0,
     vpn: (validResponse(snapshot.vpn) && Array.isArray(snapshot.vpn?.list) && snapshot.vpn.list.length > 0) || Boolean(validResponse(snapshot.smartvpn)),
@@ -3319,7 +3439,7 @@ function openSelectiveRestore(snapshot) {
     if(!selected.length)return alert(isEn ? "Select at least one section." : "Wybierz co najmniej jedną sekcję.");
     if(!confirm(isEn ? "Restore selected sections? Network connectivity may change." : "Przywrócić wybrane sekcje? Operacja może zmienić dostęp do sieci."))return;
     save.disabled=true;const done=[];
-    const checked=async(endpoint,method="GET",payload=null)=>{const res=await apiRequest(endpoint,method,payload);if(res.code!==0)throw Error(res.msg||`kod ${res.code}`);return res;};
+    const checked=async(endpoint,method="GET",payload=null)=>{const action=endpoint.match(/^xqsystem\/(add_redirect|add_range_redirect|redirect_apply|set_dmz|dmz_off)(?:\?|$)/);const res=action ? await natApi(endpoint.slice("xqsystem/".length),action[1] === "redirect_apply" ? "GET" : method,action[1] === "redirect_apply" ? null : payload,false) : await apiRequest(endpoint,method,payload);if(res.code!==0)throw Error(res.msg||`kod ${res.code}`);return res;};
     try {
       if(selected.includes("router_name")) {
         const rn = snapshot.init_info?.routername || snapshot.router_name?.name || "";
@@ -3338,7 +3458,7 @@ function openSelectiveRestore(snapshot) {
         done.push("LED/NFC");
       }
       if(selected.includes("dmz") && Number(dmzObj.status)===1) {
-        const current=await Promise.all([apiRequest("xqsystem/portforward?ftype=1"),apiRequest("xqsystem/portforward?ftype=2")]);
+        const current=await Promise.all([natApi("portforward?ftype=1","GET",null,true),natApi("portforward?ftype=2","GET",null,true)]);
         if(current.some(r=>!r || (r.code!==undefined && Number(r.code)!==0) || !Array.isArray(r.list)))throw Error("Nie udało się sprawdzić istniejących przekierowań przed włączeniem DMZ.");
         if(current.some(r=>r.list.length) || (selected.includes("port_forward") && (snapshot.port_forward.single.length || snapshot.port_forward.range.length)))throw Error("Nie można włączyć DMZ, gdy istnieją lub mają zostać dodane przekierowania.");
       }
@@ -3346,13 +3466,13 @@ function openSelectiveRestore(snapshot) {
       if(selected.includes("port_forward")) {
         for(const rule of snapshot.port_forward.single){const p=natPayload(rule,false);if(!validIPv4(String(p.ip)) || !p.sport || !p.dport)throw Error("Niepoprawna reguła portu w kopii.");await checked("xqsystem/add_redirect","POST",p);}
         for(const rule of snapshot.port_forward.range){const p=natPayload(rule,true);if(!validIPv4(String(p.ip)) || !p.fport || !p.tport)throw Error("Niepoprawny zakres portów w kopii.");await checked("xqsystem/add_range_redirect","POST",p);}
-        await checked("xqsystem/redirect_apply","POST",{});done.push("NAT");
+        await applyNatAfterAccepted();done.push("NAT");
       }
       if(selected.includes("dmz")) {if(Number(dmzObj.status)===1)await checked("xqsystem/set_dmz","POST",{ip:dmzObj.ip || dmzObj.lanip});else await checked("xqsystem/dmz_off");done.push("DMZ");}
       if(selected.includes("upnp")) {await checked(`xqsystem/upnp_switch?switch=${Number(upnpObj.status)}`);done.push("UPnP");}
       if(selected.includes("ps_services")) {
         for(const name of ["multiwan","lag","iptv","game"]) {
-          const info=snapshot.ps_services?.[name]?.[name];if(!info || info.enable === undefined)continue;
+          const info=snapshot.ps_services?.[name]?.[name];if(!readablePortService(name,info))continue;
           const payload={service:name,enable:info.enable};
           if(name==="multiwan"){payload.port=(info.port_map||[]).find(x=>x.name==="WAN2")?.port ?? "";payload.mode=info.policy?.mode ?? 0;}
           else {payload.ports=info.ports ?? "";if(name==="lag")payload.mode=info.mode ?? 2;if(name==="iptv"){payload.vid=info.vid ?? -1;payload.profile=info.profile ?? 0;payload.priority=info.priority ?? -1;}}
@@ -3369,10 +3489,10 @@ function openSelectiveRestore(snapshot) {
       }
       if(selected.includes("ddns")) {
         for(const item of snapshot.ddns.list) {
-          const pid = resolveDdnsProviderId(item.id || item.service);
-          const user = pid === 8 ? (item.username || "Bearer") : (item.username || "");
-          if(!item.domain || !user || !item.password) continue;
-          await checked("xqnetwork/ddns_add","POST",{id:String(pid),enable:String(item.on ?? 1),domain:item.domain,username:user,password:item.password,wanindex:String(item.wanindex ?? 1),iptype:String(item.iptype ?? 0),checkinterval:String(item.checkinterval ?? 10),forceinterval:String(item.forceinterval ?? 12)});
+          const provider=ddnsSnapshotProvider(item,snapshot);
+          if(!provider || ddnsEnabled(item)===null || !item.domain || !item.password || (!item.username && !String(provider).toLowerCase().includes("cloudflare"))) throw Error("Kopia nie zawiera pełnych danych DDNS do bezpiecznego odtworzenia.");
+          const res=await addDdnsService(item,provider);
+          if(Number(res.code)!==0) throw Error(res.msg || `kod ${res.code}`);
         }done.push("DDNS");
       }
       if(selected.includes("vpn")) {
@@ -3410,7 +3530,7 @@ function openSelectiveRestore(snapshot) {
         Object.assign(x,{channel:x.channel1,bandwidth:x.bandwidth1,txpwr:x.txpwr1,channel50:x.channel2,bandwidth50:x.bandwidth2,txpwr50:x.txpwr2});
         await checked("xqnetwork/set_all_wifi","POST",x);
         if(validResponse(snapshot.twt) && snapshot.twt.status !== undefined) await apiRequest("xqnetwork/set_twt","POST",{on:String(snapshot.twt.status)}).catch(()=>{});
-        if(validResponse(snapshot.mlo) && snapshot.mlo.mlo_enable !== undefined && getFeature("wifi","mlo","1")==="1") await apiRequest("xqnetwork/set_hostap_mlo","POST",{mlo_enable:String(snapshot.mlo.mlo_enable)}).catch(()=>{});
+        if(validResponse(snapshot.mlo) && snapshot.mlo.mlo_enable !== undefined && getFeature("wifi","mlo","0")==="1") await apiRequest("xqnetwork/set_hostap_mlo","POST",{mlo_enable:String(snapshot.mlo.mlo_enable)}).catch(()=>{});
         if(validResponse(snapshot.miotrelay) && (snapshot.miotrelay.enabled !== undefined || snapshot.miotrelay.switch !== undefined)) await apiRequest("xqnetwork/miotrelay_switch","POST",{on:String(snapshot.miotrelay.enabled ?? snapshot.miotrelay.switch)}).catch(()=>{});
         if(validResponse(snapshot.aimesh) && snapshot.aimesh.manual_roaming_setting !== undefined) {
           const ap={manual_roaming_setting:String(snapshot.aimesh.manual_roaming_setting)};
@@ -3444,6 +3564,12 @@ async function serviceAction(endpoint,method="GET",payload=null,question="Wykona
 function serviceButton(text,fn) {const b=document.createElement("button");b.className="btn-secondary btn-sm";b.textContent=text;b.onclick=fn;return b;}
 function renderServices() {
   const isEn = state.lang === "en";
+  const providerSelect=$id("ddns-provider");
+  for (const option of providerSelect.options) {
+    const unsupported=isLegacyRouter() && resolveDdnsProviderId(option.value,true)===null;
+    option.disabled=unsupported;option.hidden=unsupported;
+  }
+  if (providerSelect.selectedOptions[0]?.disabled) providerSelect.value="no-ip.com";
   const data=state.serviceSnapshot || {};
   for(const kind of ["ddns","vpn"]) {
     const target=$id(`${kind}-list`),response=data[kind];target.replaceChildren();
@@ -3451,15 +3577,16 @@ function renderServices() {
     if(!response.list.length){target.textContent=kind==="vpn"?(isEn ? "No VPN profiles." : "Brak profili VPN."):(isEn ? "No DDNS services." : "Brak usług DDNS.");continue;}
     response.list.forEach(item=>{
       const row=document.createElement("div");row.className="nat-rule";const label=document.createElement("span");label.className="nat-rule-info";
-      const onTxt = Number(item.on)===1 ? (isEn ? "enabled" : "włączone") : (isEn ? "disabled" : "wyłączone");
-      label.textContent=kind==="ddns" ? `${item.service || "DDNS"}: ${item.domain || ""} (${onTxt})` : `${(item.proto || "VPN").toUpperCase()}: ${item.oname || item.server || ""}`;row.append(label);
+      const enabled=ddnsEnabled(item);
+      const onTxt = enabled===1 ? (isEn ? "enabled" : "włączone") : enabled===0 ? (isEn ? "disabled" : "wyłączone") : (isEn ? "unknown" : "stan nieznany");
+      label.textContent=kind==="ddns" ? `${item.servicename || item.service || "DDNS"}: ${item.domain || ""} (${onTxt})` : `${(item.proto || "VPN").toUpperCase()}: ${item.oname || item.server || ""}`;row.append(label);
       const id=String(item.id ?? "");
       if(/^\d+$/.test(id)) {
         if(kind==="ddns") {
+          if (enabled!==null) row.append(serviceButton(enabled===1?(isEn?"Disable":"Wyłącz"):(isEn?"Enable":"Włącz"),()=>serviceAction(`xqnetwork/${isLegacyRouter()?"server_switch":"ddns_switch"}?id=${id}&on=${enabled===1?0:1}`)));
           row.append(
-            serviceButton(Number(item.on)===1?(isEn?"Disable":"Wyłącz"):(isEn?"Enable":"Włącz"),()=>serviceAction(`xqnetwork/ddns_switch?id=${id}&on=${Number(item.on)===1?0:1}`)),
             serviceButton(isEn?"Refresh":"Odśwież",()=>serviceAction("xqnetwork/ddns_reload")),
-            serviceButton(isEn?"Delete":"Usuń",()=>serviceAction(`xqnetwork/ddns_del?id=${id}`,"GET",null,"Usunąć usługę DDNS?"))
+            serviceButton(isEn?"Delete":"Usuń",()=>serviceAction(`xqnetwork/${isLegacyRouter()?"del_server":"ddns_del"}?id=${id}`,"GET",null,"Usunąć usługę DDNS?"))
           );
         } else {
           row.append(
@@ -3487,14 +3614,18 @@ function renderServices() {
 function setupServices() {
   $id("ddns-add").onclick=async()=>{
     const prov = $id("ddns-provider").value;
-    const pid = resolveDdnsProviderId(prov);
-    let user = $id("ddns-user").value.trim();
-    if (pid === 8 && !user) user = "Bearer";
-    const domain = $id("ddns-domain").value.trim();
-    const password = $id("ddns-password").value;
-    if(!domain || !user || !password)return alert("Uzupełnij dane DDNS.");
-    const payload={id:String(pid),enable:"1",domain,username:user,password,wanindex:"1",iptype:"0",checkinterval:"10",forceinterval:"12"};
-    await serviceAction("xqnetwork/ddns_add","POST",payload,"Dodać usługę DDNS?");$id("ddns-password").value="";
+    const pid=resolveDdnsProviderId(prov);
+    let user=$id("ddns-user").value.trim();
+    if (!isLegacyRouter() && pid===8 && !user) user="Bearer";
+    const domain=$id("ddns-domain").value.trim(),password=$id("ddns-password").value;
+    if(pid===null || !domain || !user || !password)return alert("Uzupełnij dane obsługiwanego DDNS.");
+    if(!state.connected || !viewLoaded.has("services"))return alert("Najpierw odczytaj ustawienia usług.");
+    if(!confirm("Dodać usługę DDNS?"))return;
+    try {
+      const res=await addDdnsService({enabled:1,domain,username:user,password},prov);
+      if(Number(res.code)!==0) throw Error(res.msg || `kod ${res.code}`);
+      $id("ddns-password").value="";viewLoaded.delete("services");await loadViewData("services");alert("Router potwierdził operację.");
+    } catch(e) {alert("Nie udało się potwierdzić operacji: " + e.message); }
   };
   $id("vpn-add").onclick=async()=>{
     const server=$id("vpn-server").value.trim(), username=$id("vpn-user").value.trim(), password=$id("vpn-password").value;

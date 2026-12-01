@@ -2,6 +2,12 @@
 
 All notable changes to **Xiaomi Router Manager (XRM)** will be documented in this file.
 
+## [1.2.0] - 2026-12-01
+
+- Adapted Windows and Android clients for Wi-Fi 6 models RA72, R3600, RA82 and RB01 based on LuCI dumps, including NAT, DDNS, backup and password encryption handling.
+- Added simulated model tests. These AX routers have not been tested on physical devices; compatibility depends on firmware.
+- Router password changes are blocked if the encryption mode is unknown. Back up the router configuration before making changes.
+
 ## [1.1.0] - 2026-11-28
 
 ### Added & Improved

@@ -152,7 +152,7 @@ public class MainActivity extends AppCompatActivity {
                 "xqnetwork/macbind_info", "xqnetwork/wifi_detail_all", "misystem/get_ps_map", "xqnetwork/lan_info",
                 "xqnetwork/get_aimesh_config", "xqnetwork/get_twt", "xqnetwork/get_wifi_txbf", "xqnetwork/get_miotrelay_switch",
                 "xqnetwork/get_wifi_silence", "xqnetwork/lan_dhcp", "misystem/get_ps_service", "xqsystem/dmz",
-                "xqsystem/portforward", "xqsystem/upnp", "misystem/qos_info", "misystem/topo_graph"};
+                "xqsystem/portforward", "xqsystem/upnp", "xqnetwork/dmz", "xqnetwork/portforward", "misystem/qos_info", "misystem/topo_graph"};
             for (String item : allowed) if (item.equals(base)) return true;
             return false;
         }
@@ -185,7 +185,7 @@ public class MainActivity extends AppCompatActivity {
             runOnUiThread(() -> { pendingHost=null; pendingPath=null; pendingFile=text.getBytes(StandardCharsets.UTF_8); requestSave(name, mime); });
         }
         @JavascriptInterface public void saveRouterFile(String host, String path, String name) {
-            if (!host.matches("[A-Za-z0-9.-]{1,253}") || !path.matches("/cgi-bin/luci/;stok=[A-Za-z0-9_-]+/api/misystem/c_download/[A-Za-z0-9._-]+")) return;
+            if (host == null || path == null || !host.matches("[A-Za-z0-9.-]{1,253}") || path.contains("..") || !(path.matches("/cgi-bin/luci/;stok=[A-Za-z0-9_-]+/api/misystem/c_download/[A-Za-z0-9_-][A-Za-z0-9._-]*") || path.matches("/download/[A-Za-z0-9_-][A-Za-z0-9._-]*"))) return;
             runOnUiThread(() -> { pendingFile=null; pendingHost=host; pendingPath=path; requestSave(name, "application/gzip"); });
         }
         @JavascriptInterface public void forgetPassword() { getSharedPreferences("xrm_secret", MODE_PRIVATE).edit().clear().apply(); }

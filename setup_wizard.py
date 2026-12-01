@@ -371,8 +371,7 @@ class SetupWizardDialog(ctk.CTkToplevel):
             cli = MiWiFiClient(target_ip)
             try:
                 info = cli.probe()
-                raw_model = info.get("displayName") or info.get("hardware") or "Xiaomi Router"
-                model = str(raw_model).replace("Xiaomi路由器", "Xiaomi Router ").strip()
+                model = MiWiFiClient.resolve_model_name(info)
                 rname = info.get("routername") or ""
                 self.probed_model = model
                 self.probed_once = True

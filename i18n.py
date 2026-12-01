@@ -21,7 +21,7 @@ SETTINGS_FILE = os.path.join(APP_DIR, "settings.json")
 TRANSLATIONS = {
     "pl": {
         # Górny pasek
-        "app_title": f"Xiaomi Router Manager v{APP_VERSION} (BE7000 / BE6500 / AX3600)",
+        "app_title": f"Xiaomi Router Manager v{APP_VERSION} (Wi-Fi 7 & Wi-Fi 6)",
         "app_version_label": f"Wersja: v{APP_VERSION}",
         "about_desc": "Natywna aplikacja Windows do zarządzania routerami Xiaomi / Redmi (OpenWrt / LuCI)",
         "gateway_ip": "Brama IP:",
@@ -67,7 +67,7 @@ TRANSLATIONS = {
         "sub_net_wifi": "Wi-Fi i Pasma radiowe",
         "sub_ports_label": "Funkcja:",
         "sub_ports_nat": "Porty i NAT (Przekierowania)",
-        "sub_ports_hw": "Porty fizyczne (4x 2.5G)",
+        "sub_ports_hw": "Porty fizyczne i role",
         "sub_ports_qos": "QoS, DDNS i VPN",
         "sub_sys_label": "Narzędzie:",
         "sub_sys_tools": "Narzędzia i Konserwacja",
@@ -650,7 +650,7 @@ TRANSLATIONS = {
     },
     "en": {
         # Top bar
-        "app_title": f"Xiaomi Router Manager v{APP_VERSION} (BE7000 / BE6500 / AX3600)",
+        "app_title": f"Xiaomi Router Manager v{APP_VERSION} (Wi-Fi 7 & Wi-Fi 6)",
         "app_version_label": f"Version: v{APP_VERSION}",
         "about_desc": "Native Windows application for managing Xiaomi / Redmi Wi-Fi routers (OpenWrt / LuCI)",
         "gateway_ip": "Gateway IP:",
@@ -696,7 +696,7 @@ TRANSLATIONS = {
         "sub_net_wifi": "Wi-Fi & Radio Bands",
         "sub_ports_label": "Feature:",
         "sub_ports_nat": "Ports & NAT (Forwarding)",
-        "sub_ports_hw": "Physical Ports (4x 2.5G)",
+        "sub_ports_hw": "Physical Ports & Roles",
         "sub_ports_qos": "QoS, DDNS & VPN",
         "sub_sys_label": "Tool:",
         "sub_sys_tools": "Tools & Maintenance",

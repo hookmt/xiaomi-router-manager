@@ -38,8 +38,8 @@ def safe_float(val, default=0.0):
         return default
 
 
-def clean_model_name(raw_model) -> str:
-    return str(raw_model or "Xiaomi").replace("Xiaomi路由器", "Xiaomi Router ").strip()
+def clean_model_name(raw_model, fallback_hw: str = "") -> str:
+    return MiWiFiClient.resolve_model_name(raw_model, fallback_hw=fallback_hw)
 
 
 def format_uptime_compact(seconds: int) -> str:
@@ -266,7 +266,7 @@ class MiWiFiManagerApp(ctk.CTk):
         self.settings = load_settings()
         self.current_lang = self.settings.get("lang", "pl")
 
-        self.title(f"{APP_NAME} v{APP_VERSION} (BE7000 / BE6500 / AX3600)")
+        self.title(f"{APP_NAME} v{APP_VERSION} (Wi-Fi 7 & Wi-Fi 6)")
         self.geometry("1240x840")
         self.minsize(1080, 720)
 
@@ -333,7 +333,7 @@ class MiWiFiManagerApp(ctk.CTk):
         # Pasek podpowiedzi (wyjaśniający co to jest link/stok)
         self.lbl_auth_hint = ctk.CTkLabel(
             top_frame,
-            text="💡 Logowanie hasłem: program automatycznie przeprowadza szyfrowaną autoryzację SHA-256 z routerem.",
+            text="💡 Logowanie hasłem: program dobiera metodę autoryzacji do routera.",
             text_color="#94a3b8",
             font=ctk.CTkFont(size=11)
         )
@@ -808,7 +808,9 @@ class MiWiFiManagerApp(ctk.CTk):
                 d_online_sec = safe_int(d.get("uptime", 0))
             d_uptime_str = format_uptime_compact(d_online_sec)
 
-            auth = d.get("authority", {})
+            raw_auth = d.get("authority")
+            has_wan_auth = isinstance(raw_auth, dict) and ("wan" in raw_auth)
+            auth = raw_auth if isinstance(raw_auth, dict) else {}
             wan_allowed = auth.get("wan", 1) == 1
             is_ap = safe_int(d.get("isap", 0)) > 0
             is_admin = (auth.get("admin", 0) == 1) or (d.get("is_cur", 0) == 1) or is_ap
@@ -836,6 +838,7 @@ class MiWiFiManagerApp(ctk.CTk):
                 "online_sec": d_online_sec,
                 "uptime_str": d_uptime_str,
                 "wan_allowed": wan_allowed,
+                "has_wan_auth": has_wan_auth,
                 "is_admin": is_admin,
                 "is_offline": False
             })
@@ -942,7 +945,7 @@ class MiWiFiManagerApp(ctk.CTk):
             elif it["is_admin"]:
                 lbl_adm = ctk.CTkLabel(row_f, text="[Admin PC / AP]" if lg == "en" else "[Stacja Admina / AP]", text_color="#38bdf8", font=ctk.CTkFont(size=11, weight="bold"), width=130, anchor="e")
                 lbl_adm.pack(side="right", padx=(5, 10))
-            else:
+            elif it.get("has_wan_auth", True):
                 if lg == "en":
                     btn_txt = "Block Net" if it["wan_allowed"] else "Unblock Net"
                 else:
@@ -1071,7 +1074,7 @@ class MiWiFiManagerApp(ctk.CTk):
         r_badge.pack(side="left")
 
         r_hw = graph.get("hardware", "")
-        r_hw_name = "Xiaomi Router 7000 (BE7000)" if r_hw == "RC06" else ("Xiaomi Router BE6500" if r_hw == "RN02" else (r_hw or "Xiaomi Router"))
+        r_hw_name = clean_model_name(r_hw) if r_hw else "Xiaomi Router"
         r_name = graph.get("name") or ("Root" if lg == "en" else "Główny")
         ctk.CTkLabel(r_hdr, text=f" {r_hw_name} - {r_name} ", font=ctk.CTkFont(size=15, weight="bold")).pack(side="left", padx=10)
 
@@ -1167,7 +1170,7 @@ class MiWiFiManagerApp(ctk.CTk):
             s_badge.pack(side="left")
 
             s_hw = sat.get("hardware", "")
-            s_hw_name = "Xiaomi Router BE6500" if s_hw == "RN02" else ("Xiaomi Router 7000" if s_hw == "RC06" else s_hw)
+            s_hw_name = clean_model_name(s_hw) if s_hw else "Xiaomi Router"
             s_name = sat.get("name") or ("Satellite" if lg == "en" else "Satelita")
             ctk.CTkLabel(s_top, text=f" {s_hw_name} - {s_name} ", font=ctk.CTkFont(size=14, weight="bold")).pack(side="left", padx=8)
 
@@ -2960,11 +2963,9 @@ class MiWiFiManagerApp(ctk.CTk):
                 return
 
             try:
-                if is_edit:
-                    try:
-                        self.client.delete_redirect(int(orig_sport), orig_proto)
-                    except Exception:
-                        pass
+                if is_edit and (sport_val != int(orig_sport) or proto_val != orig_proto):
+                    messagebox.showwarning("Uwaga", "Zmiana portu źródłowego lub protokołu wymaga usunięcia starej reguły i dodania nowej po sprawdzeniu kopii.", parent=dialog)
+                    return
 
                 res = self.client.add_port_redirect(
                     name=name,
@@ -2972,7 +2973,7 @@ class MiWiFiManagerApp(ctk.CTk):
                     sport=sport_val,
                     dport=dport_val,
                     proto=proto_val,
-                    force=1
+                    force=1 if is_edit else 0
                 )
                 if res.get("code") == 0:
                     messagebox.showinfo("Sukces", f"Pomyślnie {'zaktualizowano' if is_edit else 'dodano'} przekierowanie portu {sport_val}!", parent=dialog)
@@ -3089,11 +3090,9 @@ class MiWiFiManagerApp(ctk.CTk):
                 return
 
             try:
-                if is_edit:
-                    try:
-                        self.client.delete_redirect(int(orig_fport), orig_proto)
-                    except Exception:
-                        pass
+                if is_edit and (fport_val != int(orig_fport) or proto_val != orig_proto):
+                    messagebox.showwarning("Uwaga", "Zmiana portu źródłowego lub protokołu wymaga usunięcia starej reguły i dodania nowej po sprawdzeniu kopii.", parent=dialog)
+                    return
 
                 res = self.client.add_range_redirect(
                     name=name,
@@ -3101,7 +3100,7 @@ class MiWiFiManagerApp(ctk.CTk):
                     fport=fport_val,
                     tport=tport_val,
                     proto=proto_val,
-                    force=1
+                    force=1 if is_edit else 0
                 )
                 if res.get("code") == 0:
                     messagebox.showinfo("Sukces", f"Pomyślnie {'zaktualizowano' if is_edit else 'dodano'} zakres portów {fport_val}-{tport_val}!", parent=dialog)
@@ -3686,7 +3685,17 @@ class MiWiFiManagerApp(ctk.CTk):
         f_prov = ctk.CTkFrame(f, fg_color="transparent")
         f_prov.pack(fill="x", padx=15, pady=5)
         ctk.CTkLabel(f_prov, text=t("ddns_dlg_provider", lg), width=140, anchor="w").pack(side="left")
-        providers = ["no-ip.com", "cloudflare.com", "dyndns.com", "oray.com", "pubyun.com", "3322.org", "alidns.com", "dnspod.cn", "huaweicloud.com", "baidu.com"]
+        is_legacy = self.client.is_legacy_ddns()
+        if is_legacy:
+            providers = ["no-ip.com", "dyndns.com", "oray.com", "pubyun.com", "3322.org"]
+            hint_txt = (
+                "Legacy Wi-Fi 6 firmware supports No-IP, DynDNS, Oray and PubYun/3322."
+                if lg == "en" else
+                "Starsze firmware Wi-Fi 6 obsługuje dostawców: No-IP, DynDNS, Oray oraz PubYun/3322."
+            )
+        else:
+            providers = ["no-ip.com", "cloudflare.com", "dyndns.com", "oray.com", "pubyun.com", "3322.org", "alidns.com", "dnspod.cn", "huaweicloud.com", "baidu.com"]
+            hint_txt = t("ddns_cloudflare_hint", lg)
         combo_prov = ctk.CTkComboBox(f_prov, values=providers, width=260)
         combo_prov.set("no-ip.com")
         combo_prov.pack(side="right")
@@ -3710,7 +3719,7 @@ class MiWiFiManagerApp(ctk.CTk):
         e_pwd.pack(side="right")
 
         ctk.CTkLabel(
-            f, text=t("ddns_cloudflare_hint", lg),
+            f, text=hint_txt,
             text_color="#94a3b8", font=ctk.CTkFont(size=11), wraplength=430, justify="left"
         ).pack(anchor="w", padx=15, pady=(6, 4))
 
@@ -3896,12 +3905,14 @@ class MiWiFiManagerApp(ctk.CTk):
                 df.pack(fill="x", pady=3)
 
                 d_id = d.get("id")
-                d_srv = d.get("service") or "DDNS"
-                d_dom = d.get("domain") or "-"
-                d_on = d.get("on") == 1
+                d_srv = str(d.get("service") or d.get("servicename") or "DDNS")
+                d_dom = d.get("domain") or d.get("hostname") or "-"
+                raw_on = d.get("on", d.get("enabled"))
+                d_known = str(raw_on) in ("0", "1")
+                d_on = str(raw_on) == "1"
 
                 st_color = "#22c55e" if d_on else "#94a3b8"
-                st_txt = t("status_enabled", lg) if d_on else t("status_disabled", lg)
+                st_txt = (t("status_enabled", lg) if d_on else t("status_disabled", lg)) if d_known else ("Unknown" if lg == "en" else "Nieznany")
                 ctk.CTkLabel(df, text=f" {d_srv} ", fg_color="#2563eb", text_color="#ffffff", corner_radius=4, font=ctk.CTkFont(size=11, weight="bold")).pack(side="left", padx=(10, 8), pady=8)
                 ctk.CTkLabel(df, text=d_dom, font=ctk.CTkFont(weight="bold"), width=220, anchor="w").pack(side="left", padx=5)
                 ctk.CTkLabel(df, text=f"● {st_txt}", text_color=st_color).pack(side="left", padx=10)
@@ -3911,6 +3922,8 @@ class MiWiFiManagerApp(ctk.CTk):
                 btn_rel = ctk.CTkButton(df, text=t("btn_refresh", lg), fg_color="#3b82f6", width=70, height=28, command=lambda did=d_id: self._action_reload_ddns(did))
                 btn_rel.pack(side="right", padx=5, pady=6)
                 btn_sw = ctk.CTkButton(df, text=t("btn_disable", lg) if d_on else t("btn_enable", lg), fg_color="#475569", width=70, height=28, command=lambda did=d_id, cur=d_on: self._action_switch_ddns(did, 0 if cur else 1))
+                if not d_known:
+                    btn_sw.configure(state="disabled")
                 btn_sw.pack(side="right", padx=5, pady=6)
 
         for w in self.vpn_profile_list_frame.winfo_children(): w.destroy()
@@ -4143,6 +4156,7 @@ class MiWiFiManagerApp(ctk.CTk):
 
         btn_save = ctk.CTkButton(card, text=t("ports_dualwan_btn_save", lg), fg_color="#2563eb", hover_color="#1d4ed8", width=220, command=self._action_save_dualwan)
         btn_save.pack(anchor="w", padx=15, pady=(15, 15))
+        self.btn_save_dualwan = btn_save
 
     def _build_subview_lag(self):
         lg = self.current_lang
@@ -4183,6 +4197,7 @@ class MiWiFiManagerApp(ctk.CTk):
 
         btn_save = ctk.CTkButton(card, text=t("ports_lag_btn_save", lg), fg_color="#2563eb", hover_color="#1d4ed8", width=220, command=self._action_save_lag)
         btn_save.pack(anchor="w", padx=15, pady=(15, 15))
+        self.btn_save_lag = btn_save
 
     def _build_subview_iptv(self):
         lg = self.current_lang
@@ -4221,6 +4236,7 @@ class MiWiFiManagerApp(ctk.CTk):
 
         btn_save = ctk.CTkButton(card, text=t("ports_iptv_btn_save", lg), fg_color="#2563eb", hover_color="#1d4ed8", width=220, command=self._action_save_iptv)
         btn_save.pack(anchor="w", padx=15, pady=(15, 15))
+        self.btn_save_iptv = btn_save
 
     def _build_subview_game(self):
         lg = self.current_lang
@@ -4253,6 +4269,7 @@ class MiWiFiManagerApp(ctk.CTk):
 
         btn_save = ctk.CTkButton(card, text=t("ports_game_btn_save", lg), fg_color="#2563eb", hover_color="#1d4ed8", width=220, command=self._action_save_game)
         btn_save.pack(anchor="w", padx=15, pady=(15, 15))
+        self.btn_save_game = btn_save
 
     # --- AKCJE PORTÓW FIZYCZNYCH ---
 
@@ -4329,16 +4346,33 @@ class MiWiFiManagerApp(ctk.CTk):
     def _render_ports_tab(self, ps_map, ps_services):
         for w in self.ports_hardware_box.winfo_children(): w.destroy()
 
-        ports_list = (ps_map.get("ports") or ps_map.get("list") or []) if isinstance(ps_map, dict) else []
-        if not ports_list:
-            ports_list = [
-                {"port": 1, "service": "wan", "link": 1, "speed": "2.5G"},
-                {"port": 2, "service": "lan", "link": 0, "speed": "2.5G"},
-                {"port": 3, "service": "lan", "link": 0, "speed": "2.5G"},
-                {"port": 4, "service": "lan", "link": 0, "speed": "2.5G"}
-            ]
-
         lg = self.current_lang
+        snap = self.snapshot if isinstance(self.snapshot, dict) else {}
+        init = snap.get("init_info", {}) if isinstance(snap.get("init_info"), dict) else {}
+        hw_code = str(init.get("hardware") or "").strip().upper()
+        lan_links = snap.get("lan_info", {}).get("linkList", [])
+        wan_raw = snap.get("wan_info", {}).get("info", {}).get("link")
+        wan_link = safe_int(wan_raw, -1) if wan_raw is not None else -1
+
+        raw_ports = (ps_map.get("ports") or ps_map.get("list") or []) if isinstance(ps_map, dict) else []
+        has_ps_map = bool(raw_ports)
+        if raw_ports:
+            ports_list = raw_ports
+        else:
+            # Modele bez get_ps_map (Wi-Fi 6: AX6000, AX3600, AX3000, AX3200): buduj uczciwa mape z wan_info + lan_info.linkList
+            ports_list = []
+            if wan_raw is not None:
+                ports_list.append({"port": 1, "label": "WAN", "service": "wan", "link": wan_link, "speed": "?"})
+            lan_cnt = len(lan_links) if isinstance(lan_links, list) else 0
+            for i in range(lan_cnt):
+                l_st = safe_int(lan_links[i], -1) if isinstance(lan_links, list) and i < len(lan_links) else -1
+                ports_list.append({"port": i + 2, "label": f"LAN {i + 1}", "service": "lan", "link": l_st, "speed": "?"})
+
+        for attr in ("btn_save_dualwan", "btn_save_lag", "btn_save_iptv", "btn_save_game"):
+            btn = getattr(self, attr, None)
+            if btn is not None:
+                btn.configure(state="normal" if has_ps_map else "disabled")
+
         role_colors = {
             "wan": ("#2563eb", "port_role_wan1"),
             "wan2": ("#7c3aed", "port_role_wan2"),
@@ -4348,25 +4382,25 @@ class MiWiFiManagerApp(ctk.CTk):
             "lan": ("#475569", "port_role_lan")
         }
 
-        snap = self.snapshot if isinstance(self.snapshot, dict) else {}
-        lan_links = snap.get("lan_info", {}).get("linkList", [])
-        wan_link = safe_int(snap.get("wan_info", {}).get("info", {}).get("link", 1), 1)
-
         for idx, p in enumerate(ports_list):
             p_num = p.get("port", idx + 1)
             p_num_int = safe_int(p_num, idx + 1)
             idx_p = p_num_int - 1
             p_label = p.get("label") or f"PORT {p_num}"
             svc = str(p.get("service", "lan")).lower()
-            speed = p.get("speed", "2.5G")
+            speed = p.get("speed") or "?"
 
             if svc == "wan":
-                is_linked = (wan_link == 1)
+                is_linked = (wan_link == 1) if wan_link in (0, 1) else None
+            elif not has_ps_map:
+                link_value = safe_int(p.get("link"), -1)
+                is_linked = (link_value == 1) if link_value in (0, 1) else None
             else:
                 if isinstance(lan_links, list) and 0 <= idx_p < len(lan_links) and lan_links[idx_p] is not None:
-                    is_linked = (safe_int(lan_links[idx_p], 0) == 1)
+                    link_value = safe_int(lan_links[idx_p], -1)
                 else:
-                    is_linked = safe_int(p.get("link", 0)) == 1
+                    link_value = safe_int(p.get("link"), -1)
+                is_linked = (link_value == 1) if link_value in (0, 1) else None
 
             card_p = ctk.CTkFrame(self.ports_hardware_box, fg_color="#1e293b", corner_radius=8)
             card_p.grid(row=0, column=idx, padx=6, pady=5, sticky="nsew")
@@ -4378,9 +4412,19 @@ class MiWiFiManagerApp(ctk.CTk):
             badge_txt = t(role_key, lg)
             ctk.CTkLabel(card_p, text=f" {badge_txt} ", fg_color=badge_col, text_color="#ffffff", corner_radius=4, font=ctk.CTkFont(size=11, weight="bold")).pack(pady=4)
 
-            link_txt = f"● {t('port_link_connected', lg)} ({speed})" if is_linked else f"○ {t('port_link_ready', lg)}"
+            link_txt = ("○ Unknown" if lg == "en" else "○ Stan nieznany") if is_linked is None else (f"● {t('port_link_connected', lg)} ({speed})" if is_linked else f"○ {t('port_link_ready', lg)}")
             link_col = "#22c55e" if is_linked else "#94a3b8"
             ctk.CTkLabel(card_p, text=link_txt, text_color=link_col, font=ctk.CTkFont(size=12, weight="bold")).pack(pady=(6, 12))
+
+        if not has_ps_map:
+            info_txt = (
+                "Info: Port-role controls unavailable because port data could not be read."
+                if lg == "en" else
+                "Info: Sterowanie rolami portów niedostępne, ponieważ nie odczytano danych portów."
+            )
+            ctk.CTkLabel(self.ports_hardware_box, text=info_txt, text_color="#fbbf24", font=ctk.CTkFont(size=11)).grid(
+                row=1, column=0, columnspan=max(1, len(ports_list)), sticky="w", padx=6, pady=(4, 0)
+            )
 
         # Wykrycie portu WAN oraz wolnych portów LAN
         wan_port = 4
@@ -4974,7 +5018,7 @@ class MiWiFiManagerApp(ctk.CTk):
             return
 
         r_name = snap.get("init_info", {}).get("routername") or ("Unknown" if is_en else "Nieznany")
-        r_model = clean_model_name(snap.get("init_info", {}).get("displayName") or "Xiaomi")
+        r_model = clean_model_name(snap.get("init_info", {}) or "Xiaomi")
         r_date = snap.get("fetch_date") or ("no date" if is_en else "brak daty")
 
         bind_cnt = len(snap.get("mac_bind", {}).get("list", []) or [])
@@ -5228,8 +5272,7 @@ class MiWiFiManagerApp(ctk.CTk):
             try:
                 res = self.client.create_official_backup()
                 if res.get("code") == 0:
-                    filename = res.get("file")
-                    ok = self.client.download_official_backup(filename, out_path)
+                    ok = self.client.download_official_backup(res, out_path)
                     if ok:
                         succ_m = f"Successfully downloaded official Xiaomi backup to:\n{out_path}" if lg == "en" else f"Pomyślnie pobrano oficjalną kopię Xiaomi do pliku:\n{out_path}"
                         self.after(0, lambda: messagebox.showinfo("Backup" if lg == "en" else "Kopia Zapasowa", succ_m))
@@ -5455,7 +5498,7 @@ class MiWiFiManagerApp(ctk.CTk):
             try:
                 gw = self.client.discover_gateway()
                 info = self.client.probe()
-                model = clean_model_name(info.get("displayName") or info.get("hardware") or "Xiaomi")
+                model = clean_model_name(info)
                 rname = info.get("routername") or ""
                 def update_gw():
                     try:
@@ -5589,8 +5632,7 @@ class MiWiFiManagerApp(ctk.CTk):
 
         # 1. Informacje ogólne
         try:
-            raw_model = init.get("displayName") or init.get("hardware") or "Xiaomi"
-            model = str(raw_model).replace("Xiaomi路由器", "Xiaomi Router ").strip()
+            model = clean_model_name(init)
             rname = init.get("routername") or ""
             self.lbl_router_title.configure(text=f"Router: {model} - '{rname}' ({self.client.ip})")
             self.lbl_model.configure(text=f"{t('lbl_model', lg)} {model} (kod {init.get('hardware', '-')})")
@@ -5806,7 +5848,10 @@ class MiWiFiManagerApp(ctk.CTk):
         # 4. Lista urządzeń
         try:
             self.raw_devices = dev_list.get("list", [])
-            led_txt = ("ON" if str(led.get('status')) == '1' else "OFF") if lg == "en" else ("Włączone" if str(led.get('status')) == '1' else "Wyłączone")
+            if isinstance(led, dict) and "status" in led:
+                led_txt = ("ON" if str(led.get('status')) == '1' else "OFF") if lg == "en" else ("Włączone" if str(led.get('status')) == '1' else "Wyłączone")
+            else:
+                led_txt = "-"
             self.lbl_summary_devs.configure(text=f"{t('active_devs', lg)} {len(self.raw_devices)}  |  {t('led_status', lg)} {led_txt}")
             self._render_devices_list()
         except Exception as e:
@@ -5927,7 +5972,7 @@ class MiWiFiManagerApp(ctk.CTk):
             apps_feats = features.get("apps", {}) if isinstance(features, dict) else {}
 
             # 0a. Wi-Fi 7 MLO
-            has_mlo = str(wifi_feats.get("mlo", "1")) == "1"
+            has_mlo = str(wifi_feats.get("mlo", "0")) == "1"
             mlo_data = self.snapshot.get("mlo", {})
             if hasattr(self, "f_adv_mlo"):
                 if has_mlo and isinstance(mlo_data, dict) and mlo_data.get("code") == 0:

@@ -1,6 +1,6 @@
 # Xiaomi Router Manager (XRM)
 
-[![Version](https://img.shields.io/badge/version-v1.1.0-blue.svg)](version.py)
+[![Version](https://img.shields.io/badge/version-v1.2.0-blue.svg)](version.py)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-blue.svg)](https://microsoft.com/windows)
 [![Android](https://img.shields.io/badge/Android-APK%20%7C%20Adaptive%20Tablet%20%26%20Phone-green.svg)](#9-adaptive-mobile--tablet-app-android-apk--offline-web-client)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
@@ -9,7 +9,7 @@
 
 **Xiaomi Router Manager (XRM)** is a native, modern Windows desktop application, Android mobile & tablet client (APK), and diagnostic toolkit designed for managing, configuring, and recovering Xiaomi & Redmi Wi-Fi routers running official MiWiFi / OpenWrt LuCI firmware. 
 
-Originally built and optimized for the flagship **Xiaomi Router BE7000 (4x 2.5 Gbps)**, it also provides full compatibility with **BE6500 Pro, AX3600, AX6000, AX9000**, and related models.
+Originally built for the Xiaomi Router BE7000. Wi-Fi 6 support has been adapted using LuCI dumps and simulated tests; it has not yet been verified on physical AX routers.
 
 <p align="center">
   <img src="screenshots/01_dashboard_live.png" alt="Xiaomi Router Manager Dashboard" width="850">
@@ -21,26 +21,27 @@ Originally built and optimized for the flagship **Xiaomi Router BE7000 (4x 2.5 G
 
 Many high-performance Xiaomi routers (such as Chinese models with high-power RF frontends and multi-gigabit ports) ship with a Chinese-only web administrative interface. Even global firmware versions often restrict advanced features, lack proper port editing, and hide crucial diagnostics.
 
-**Xiaomi Router Manager** bypasses these limitations completely:
+**Xiaomi Router Manager** helps manage available router features:
 - **No Chinese Interface:** 100% bilingual user interface (**English** and **Polish**) with real-time on-the-fly language switching.
 - **Hardware-Level Control:** Visual management of 2.5 Gbps ports, Dual WAN, Link Aggregation (LAG LACP), IPTV VLAN tags, and Gaming Port priority.
 - **Enhanced Safety:** Active DMZ collision prevention (blocks enabling DMZ when port forwarding rules exist to avoid Xiaomi firmware error 1609).
-- **Fast Disaster Recovery:** Single-click selective JSON backup/restore and ultra-fast headless CLI scripts (recovering 40+ DHCP reservations and NAT rules in under 3 seconds).
+- **Disaster Recovery:** Selective JSON backup/restore and headless CLI scripts. Test your own backup and restore plan before making changes.
 - **Setup Wizard:** Complete first-time configuration of a fresh or factory-reset router step-by-step in English or Polish without opening a browser.
 
 ---
 
-## Verified Hardware Support
+## Hardware Support and Test Status
 
 | Model | Architecture | Ports | Wi-Fi Standard | Status |
 |---|---|---|---|---|
-| **Xiaomi Router BE7000** | Qualcomm IPQ9554 (Quad-Core) | 4x 2.5 Gbps RJ45 + USB 3.0 | Wi-Fi 7 (Tri-Band / MLO) | **Primary Target (Full Support)** |
-| **Xiaomi Router BE6500 Pro** | Qualcomm IPQ5322 | 4x 2.5 Gbps RJ45 | Wi-Fi 7 | Fully Supported |
-| **Xiaomi AIoT Router AX3600** | Qualcomm IPQ8071A | 1x 1G WAN + 3x 1G LAN | Wi-Fi 6 | Fully Supported |
-| **Xiaomi Router AX6000 / AX9000** | Qualcomm IPQ5018 / IPQ8072 | 1x 2.5G + 1G LAN | Wi-Fi 6 | Fully Supported |
-| **Redmi Gaming Router AX5400** | Qualcomm IPQ5018 | 1x 2.5G + 4x 1G | Wi-Fi 6 | Supported |
+| **Xiaomi Router BE7000** | Qualcomm IPQ9554 (Quad-Core) | 4x 2.5 Gbps RJ45 + USB 3.0 | Wi-Fi 7 (Tri-Band / MLO) | **Primary model used by the author** |
+| **Xiaomi Router BE6500** | Varies by model | Varies | Wi-Fi 7 | RN02 LuCI dump analysed; physical verification depends on device |
+| **Xiaomi AIoT Router AX3600 (R3600)** | Qualcomm IPQ8071A | 1x 1G WAN + 3x 1G LAN | Wi-Fi 6 | LuCI analysed, physical router not tested |
+| **Xiaomi Router AX6000 (RA72)** | Qualcomm IPQ5018 | 1x 2.5G + 1G LAN | Wi-Fi 6 | LuCI analysed, physical router not tested |
+| **Xiaomi Router AX3000 (RA82) / AX3200 (RB01)** | Varies | Varies | Wi-Fi 6 | LuCI analysed, physical routers not tested |
+| **Other models** | Varies | Varies | Wi-Fi 6/7 | Compatibility not established |
 
-*Any Xiaomi/Redmi router using the standard `/cgi-bin/luci/;stok=.../api/xqnetwork/` API endpoints is compatible.*
+*LuCI API differences and firmware versions matter. The AX models above have not been tested on physical devices; the analysis and mocked tests do not establish full compatibility.*
 
 > **Missing a feature or seeing empty rules on another Xiaomi/Redmi model?**
 > Run our read-only, privacy-safe command schema collector in [`tools/`](tools/) (`XRM_Collect_Router_API.exe` or `python tools/collect_router_api.py` - collects **only** LuCI command templates and feature flags, zero passwords/SSIDs/MACs/IPs) and drop the generated `.zip` into **[Submit Router API Dump](https://github.com/hookmt/xiaomi-router-manager/issues/new?template=router_api_dump.yml)**.
@@ -88,13 +89,13 @@ Many high-performance Xiaomi routers (such as Chinese models with high-power RF 
 
 ### 7. Maintenance, Backup & Audit Reports
 - **Selective JSON Restore:** Export and import router configuration; restore static DHCP or port forwarding selectively without router reboot.
-- **Encrypted Admin Password Management:** Updates router password using native Xiaomi AES-CBC and SHA-256 client-side encryption.
+- **Encrypted Admin Password Management:** Updates router password using the router-reported encryption mode, including SHA-1 or SHA-256 as applicable.
 - **Full Markdown Audit Report:** One-click generation of a formatted `.md` report documenting the entire router configuration, WAN parameters, and client inventory.
 - **Official Backup:** Direct download of official Xiaomi `.tar.gz` configuration archives.
 
 ### 8. Disaster Recovery Headless CLI (`CLI/`)
 Lightweight, zero-dependency Python 3 scripts for rapid headless disaster recovery:
-- `CLI/restore_router_config.py`: Primary emergency script injecting DHCP reservations and NAT rules in 3 seconds via session token.
+- `CLI/restore_router_config.py`: Primary emergency script for DHCP reservations and NAT rules via session token.
 - `CLI/apply_dhcp.py`: Automated Excel/CSV parser and DHCP reservation injector.
 - `CLI/apply_portforward.py`: Automated port forwarding rule injector.
 
@@ -107,7 +108,7 @@ Located in `mobile/`, this client provides a unified experience across smartphon
 - **100% Offline Capability:** Works immediately with unconfigured or factory-reset routers (`192.168.31.1`) over open `Xiaomi_XXXX` Wi-Fi without internet or external dependencies.
 - **Quick DHCP Reservation:** Includes the green `+ Reserve` / `+ Rezerwuj` button for one-tap IP binding with hardware MAC lock.
 - **Setup Wizard:** Offline initial router configuration with Timezone (POSIX) and Regulatory Region selection.
-- **Available as:** Standalone `Xiaomi_Router_Manager_v1.0.9.apk` package in [Releases](https://github.com/hookmt/xiaomi-router-manager/releases).
+- **Available as:** Standalone `Xiaomi_Router_Manager_v1.2.0.apk` package in [Releases](https://github.com/hookmt/xiaomi-router-manager/releases).
 
 <p align="center">
   <img src="screenshots/13_android_tablet_dashboard.png" alt="Xiaomi Router Manager Android Tablet Dashboard" width="850">
@@ -120,7 +121,7 @@ Located in `mobile/`, this client provides a unified experience across smartphon
 
 - **100% Local Communication:** All API calls are made directly between your computer and the router via local HTTP/JSON API (`http://192.168.31.1/cgi-bin/luci/;stok=.../api/`).
 - **Zero Cloud / Telemetry:** No data is sent to external servers or third-party analytical endpoints.
-- **Encrypted Authentication:** Native password authentication uses client-side SHA-256 hashing combined with router-provided nonce and router key calculation.
+- **Encrypted Authentication:** Native password authentication uses router-compatible hashing with a router-provided nonce and key calculation.
 
 ---
 
@@ -209,8 +210,8 @@ Located in `mobile/`, this client provides a unified experience across smartphon
 ## Installation & Usage
 
 ### Option A: Standalone Executable (No Python Required)
-1. Download `Xiaomi_Router_Manager_v1.0.6.exe` from the [Releases](https://github.com/hookmt/xiaomi-router-manager/releases) page.
-2. Launch `Xiaomi_Router_Manager_v1.0.6.exe`.
+1. Download `Xiaomi_Router_Manager_v1.2.0.exe` from the [Releases](https://github.com/hookmt/xiaomi-router-manager/releases) page.
+2. Launch `Xiaomi_Router_Manager_v1.2.0.exe`.
 3. Enter your router gateway IP (`192.168.31.1` by default) and administrator password (or paste a browser URL containing `;stok=...`).
 4. Click **Connect**.
 
@@ -250,18 +251,40 @@ uv run --with pyinstaller --with customtkinter --with cryptography pyinstaller `
 
 ---
 
+### Android (APK)
+
+1. Download the signed `Xiaomi_Router_Manager_v1.2.0.apk` from Releases after publication and install it on Android 7 or newer.
+2. Connect your device to the router network, open the app, enter the router address and administrator password, then connect.
+3. Create and securely store a router backup before changing settings. Verify results in the router interface. The AX models listed above have not been tested on physical hardware.
+4. If the router does not report its password encryption mode, XRM blocks password changes; use the router interface. To change a NAT rule's source port or protocol, remove and add the rule separately after checking your backup.
+
+### AI-assisted setup
+
+> Help me install and use Xiaomi Router Manager from this repository. Ask which router model, firmware, platform and desired operation I have. Explain how to back up and restore settings before changes. Do not execute changes without my explicit request, and state what remains unverified.
+
 ## Polish Summary / Podsumowanie po polsku
 
-**Xiaomi Router Manager (XRM)** to natywna, wielojęzyczna (PL / EN) aplikacja okienkowa dla systemu Windows do zarządzania, konfiguracji i diagnostyki routerów Xiaomi i Redmi (ze szczególnym uwzględnieniem flagowego modelu **Xiaomi Router BE7000 4x 2.5G**, a także **BE6500 Pro, AX3600, AX6000, AX9000**).
+**Xiaomi Router Manager (XRM)** to natywna, wielojęzyczna (PL / EN) aplikacja okienkowa dla systemu Windows do zarządzania, konfiguracji i diagnostyki routerów Xiaomi i Redmi (pierwotnie przygotowana dla **Xiaomi Router BE7000**, z adaptacją dla modeli wymienionych w tabeli powyżej).
 
-Aplikacja całkowicie eliminuje konieczność korzystania z chińskiego panelu webowego LuCI routera, oferując elegancki interfejs w stylu Windows 11 Fluent Design oraz:
+Wersja 1.2.0 uwzględnia zrzuty LuCI modeli RA72, R3600, RA82 i RB01 oraz testy symulacyjne. **Nie została jeszcze sprawdzona na fizycznych routerach AX.** Dostępne funkcje zależą od modelu i firmware. Aplikacja oferuje:
 - Pełną obsługę języka polskiego i angielskiego.
 - Wizualizację i zarządzanie 4 portami 2.5 Gbps (Dual WAN, LAG LACP, IPTV, Port Gry).
-- Bezpieczną edycję reguł NAT i zabezpieczenie DMZ przed błędem kolizji 1609.
+- Edycję reguł NAT i kontrolę konfliktu DMZ; przy zmianie portu źródłowego lub protokołu należy osobno usunąć starą regułę i dodać nową.
 - Zaawansowane opcje Wi-Fi (Smart Connect, moc nadawania, optymalizacja pasm).
 - Selektywny backup/restore konfiguracji (.json) oraz generator kompletnych raportów Markdown.
 - Lekkie narzędzia konsolowe CLI do odzyskiwania po awarii w folderze `CLI/`.
 - Bezpieczny kolektor komend API dla nowych modeli routerów w folderze [`tools/`](tools/) (`XRM_Collect_Router_API.exe` / `collect_router_api.py` - zbiera wyłącznie szablony komend LuCI bez haseł, nazw sieci, MAC i IP; gotowy `.zip` można wrzucić przez [formularz GitHub Issue](https://github.com/hookmt/xiaomi-router-manager/issues/new?template=router_api_dump.yml)).
+
+### Instalacja i sprawdzenie
+
+1. W systemie Windows pobierz z zakładki Releases plik `Xiaomi_Router_Manager_v1.2.0.exe` i uruchom go. Na Androidzie 7 lub nowszym pobierz i zainstaluj podpisany plik `Xiaomi_Router_Manager_v1.2.0.apk`.
+2. Połącz urządzenie z siecią routera, wpisz adres bramy oraz hasło administratora i wybierz **Połącz**.
+3. Przed zmianami zrób kopię konfiguracji routera i zachowaj ją w bezpiecznym miejscu. Po zmianie sprawdź wynik także w panelu routera. Modele AX nie zostały jeszcze sprawdzone na fizycznych urządzeniach.
+4. Gdy router nie poda trybu szyfrowania hasła, XRM zablokuje zmianę hasła; użyj panelu routera.
+
+### Pomoc agenta AI
+
+> Pomóż mi zainstalować i używać Xiaomi Router Manager z tego repozytorium. Zapytaj o model routera, firmware, platformę i cel. Wyjaśnij sposób wykonania i odtworzenia kopii przed zmianami. Nie wykonuj zmian bez mojego wyraźnego polecenia i wskaż, czego nie udało się sprawdzić.
 
 ---
 

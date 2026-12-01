@@ -3,6 +3,11 @@ import os
 from typing import Any, Dict
 
 try:
+    from miwifi_core import MiWiFiClient
+except ImportError:
+    MiWiFiClient = None
+
+try:
     from version import APP_VERSION
 except ImportError:
     APP_VERSION = "1.0.0"
@@ -70,7 +75,7 @@ def export_snapshot_to_markdown(snapshot: Dict[str, Any], output_path: str, mask
     led = snapshot.get("led_status", {})
 
     router_name = init.get("routername") or init.get("displayName") or "Xiaomi Router"
-    model = init.get("displayName") or init.get("hardware") or "Nieznany"
+    model = MiWiFiClient.resolve_model_name(init) if MiWiFiClient else (init.get("displayName") or init.get("hardware") or "Nieznany")
     rom = init.get("romversion") or "brak danych"
     uptime_sec = status.get("upTime") or status.get("uptime") or 0
     try:
@@ -412,8 +417,8 @@ def export_snapshot_to_markdown(snapshot: Dict[str, Any], output_path: str, mask
     lines.append(f"- **Klient VPN:** {vpn_txt}")
     lines.append("")
 
-    # 5d. Sterowanie Portami Fizycznymi (2.5G)
-    lines.append("## 5d. Porty Fizyczne i Funkcje Sprzętowe (4x 2.5 Gbps)")
+    # 5d. Sterowanie Portami Fizycznymi
+    lines.append("## 5d. Porty Fizyczne i Funkcje Sprzętowe")
     ps_map = snapshot.get("ps_map", {})
     ps_list = (ps_map.get("ports") or ps_map.get("list") or []) if isinstance(ps_map, dict) else []
     if ps_list:
@@ -424,7 +429,7 @@ def export_snapshot_to_markdown(snapshot: Dict[str, Any], output_path: str, mask
             svc = str(p.get("service", "lan")).lower()
             p_role = "WAN (Główny Internet)" if svc == "wan" else ("LAN" if svc == "lan" else str(p.get("service")))
             p_speed = f"{p.get('speed', '2.5G')}"
-            lines.append(f"| {p_id} (2.5G) | {p_role} | {p_speed} |")
+            lines.append(f"| {p_id} ({p_speed}) | {p_role} | {p_speed} |")
         lines.append("")
 
     ps_services = snapshot.get("ps_services", {})

@@ -10,8 +10,8 @@ android {
         applicationId "com.hookmt.xrm"
         minSdk 24
         targetSdk 34
-        versionCode 110
-        versionName "1.1.0"
+        versionCode 120
+        versionName "1.2.0"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -34,8 +34,8 @@ android {
             buildConfigField 'boolean', 'PREVIEW_READ_ONLY', 'false'
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            def ksPath = System.getenv("ANDROID_KEYSTORE_PATH")
-            signingConfig (ksPath != null && !ksPath.isEmpty() && file(ksPath).exists() ? signingConfigs.release : signingConfigs.debug)
+            def ksPathR = System.getenv("ANDROID_KEYSTORE_PATH")
+            signingConfig (ksPathR != null && !ksPathR.isEmpty() && file(ksPathR).exists() ? signingConfigs.release : signingConfigs.debug)
         }
         debug {
             buildConfigField 'boolean', 'PREVIEW_READ_ONLY', 'false'
