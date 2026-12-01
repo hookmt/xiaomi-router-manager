@@ -42,6 +42,9 @@ Many high-performance Xiaomi routers (such as Chinese models with high-power RF 
 
 *Any Xiaomi/Redmi router using the standard `/cgi-bin/luci/;stok=.../api/xqnetwork/` API endpoints is compatible.*
 
+> **Missing a feature or seeing empty rules on another Xiaomi/Redmi model?**
+> Run our read-only, privacy-safe command schema collector in [`tools/`](tools/) (`XRM_Collect_Router_API.exe` or `python tools/collect_router_api.py` - collects **only** LuCI command templates and feature flags, zero passwords/SSIDs/MACs/IPs) and drop the generated `.zip` into **[Submit Router API Dump](https://github.com/hookmt/xiaomi-router-manager/issues/new?template=router_api_dump.yml)**.
+
 ---
 
 ## Key Features
@@ -258,6 +261,7 @@ Aplikacja całkowicie eliminuje konieczność korzystania z chińskiego panelu w
 - Zaawansowane opcje Wi-Fi (Smart Connect, moc nadawania, optymalizacja pasm).
 - Selektywny backup/restore konfiguracji (.json) oraz generator kompletnych raportów Markdown.
 - Lekkie narzędzia konsolowe CLI do odzyskiwania po awarii w folderze `CLI/`.
+- Bezpieczny kolektor komend API dla nowych modeli routerów w folderze [`tools/`](tools/) (`XRM_Collect_Router_API.exe` / `collect_router_api.py` - zbiera wyłącznie szablony komend LuCI bez haseł, nazw sieci, MAC i IP; gotowy `.zip` można wrzucić przez [formularz GitHub Issue](https://github.com/hookmt/xiaomi-router-manager/issues/new?template=router_api_dump.yml)).
 
 ---
 

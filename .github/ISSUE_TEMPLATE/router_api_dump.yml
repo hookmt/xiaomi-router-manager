@@ -1,0 +1,49 @@
+name: "Router API Schema Dump / Zrzut komend API routera"
+description: "Share a sanitized LuCI command dump to add or fix support for your Xiaomi/Redmi router model / Prześlij zsanityzowany zrzut komend LuCI swojego routera"
+title: "[Router API] "
+labels: ["hardware-support"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ### Thank you for helping expand Xiaomi Router Manager! / Dziękujemy za pomoc w rozwoju XRM!
+        - **EN:** Generate the `.zip` archive using `XRM_Collect_Router_API.exe` or `python tools/collect_router_api.py` (see [`tools/README.md`](https://github.com/hookmt/xiaomi-router-manager/blob/main/tools/README.md)). It contains **only** LuCI command templates and feature flags (no passwords, Wi-Fi names, MACs, or IP addresses).
+        - **PL:** Wygeneruj plik `.zip` programem `XRM_Collect_Router_API.exe` lub skryptem `python tools/collect_router_api.py` (instrukcja w [`tools/README.md`](https://github.com/hookmt/xiaomi-router-manager/blob/main/tools/README.md)). Archiwum zawiera **wyłącznie** szablony komend i flagi sprzętowe (bez haseł, nazw sieci, adresów MAC ani IP).
+
+  - type: input
+    id: router_model
+    attributes:
+      label: "Router Model & Firmware Region / Model routera i wersja (CN / Global)"
+      description: "Example / Przykład: Xiaomi AX3600 (Global 3.0.22) or Redmi AX5400 (CN)"
+      placeholder: "e.g. Xiaomi AX3200 Global"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: router_mode
+    attributes:
+      label: "Operating Mode / Tryb pracy routera"
+      options:
+        - "Main Router (WAN/NAT) / Główny router"
+        - "Wired AP / Access Point przewodowy"
+        - "Wi-Fi Repeater / Wzmacniacz Wi-Fi"
+        - "Mesh Satellite / Satelita Mesh"
+    validations:
+      required: true
+
+  - type: textarea
+    id: dump_attachment
+    attributes:
+      label: "Attach ZIP Archive / Załącz plik ZIP (przeciągnij i upuść poniżej)"
+      description: "Drag and drop your `xrm_api_dump_<HW>_<ROM>.zip` file right into the text box below and wait 2 seconds until the link appears. / Przeciągnij plik `xrm_api_dump_<HW>_<ROM>.zip` bezpośrednio w poniższe pole i zaczekaj chwilę na pojawienie się linku."
+      placeholder: "Drag & drop xrm_api_dump_....zip here / Upuść tutaj plik .zip"
+    validations:
+      required: true
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: "What is missing or not working in XRM? / Co nie działa lub czego brakuje w XRM? (optional / opcjonalnie)"
+      placeholder: "e.g. Port forwarding list is empty on Windows despite active rules / np. Lista przekierowań portów na Windowsie jest pusta mimo skonfigurowanych reguł"
+    validations:
+      required: false
