@@ -1768,3 +1768,8 @@ body {
   color: #ffffff;
   margin-top: 4px;
 }
+
+.adv-desc.text-warning { color: #f59e0b; }
+
+.toggle-switch-label input:disabled + .toggle-slider { opacity: 0.4; cursor: not-allowed; }
+.toggle-switch-label input:disabled ~ .status-lbl { opacity: 0.5; }

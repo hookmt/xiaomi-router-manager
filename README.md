@@ -1,6 +1,6 @@
 # Xiaomi Router Manager (XRM)
 
-[![Version](https://img.shields.io/badge/version-v1.2.0-blue.svg)](version.py)
+[![Version](https://img.shields.io/badge/version-v1.2.1-blue.svg)](version.py)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-blue.svg)](https://microsoft.com/windows)
 [![Android](https://img.shields.io/badge/Android-APK%20%7C%20Adaptive%20Tablet%20%26%20Phone-green.svg)](#9-adaptive-mobile--tablet-app-android-apk--offline-web-client)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
@@ -108,7 +108,7 @@ Located in `mobile/`, this client provides a unified experience across smartphon
 - **100% Offline Capability:** Works immediately with unconfigured or factory-reset routers (`192.168.31.1`) over open `Xiaomi_XXXX` Wi-Fi without internet or external dependencies.
 - **Quick DHCP Reservation:** Includes the green `+ Reserve` / `+ Rezerwuj` button for one-tap IP binding with hardware MAC lock.
 - **Setup Wizard:** Offline initial router configuration with Timezone (POSIX) and Regulatory Region selection.
-- **Available as:** Standalone `Xiaomi_Router_Manager_v1.2.0.apk` package in [Releases](https://github.com/hookmt/xiaomi-router-manager/releases).
+- **Available as:** Standalone `Xiaomi_Router_Manager_v1.2.1.apk` package in [Releases](https://github.com/hookmt/xiaomi-router-manager/releases).
 
 <p align="center">
   <img src="screenshots/13_android_tablet_dashboard.png" alt="Xiaomi Router Manager Android Tablet Dashboard" width="850">
@@ -210,8 +210,8 @@ Located in `mobile/`, this client provides a unified experience across smartphon
 ## Installation & Usage
 
 ### Option A: Standalone Executable (No Python Required)
-1. Download `Xiaomi_Router_Manager_v1.2.0.exe` from the [Releases](https://github.com/hookmt/xiaomi-router-manager/releases) page.
-2. Launch `Xiaomi_Router_Manager_v1.2.0.exe`.
+1. Download `Xiaomi_Router_Manager_v1.2.1.exe` from the [Releases](https://github.com/hookmt/xiaomi-router-manager/releases) page.
+2. Launch `Xiaomi_Router_Manager_v1.2.1.exe`.
 3. Enter your router gateway IP (`192.168.31.1` by default) and administrator password (or paste a browser URL containing `;stok=...`).
 4. Click **Connect**.
 
@@ -253,7 +253,7 @@ uv run --with pyinstaller --with customtkinter --with cryptography pyinstaller `
 
 ### Android (APK)
 
-1. Download the signed `Xiaomi_Router_Manager_v1.2.0.apk` from Releases after publication and install it on Android 7 or newer.
+1. Download the signed `Xiaomi_Router_Manager_v1.2.1.apk` from Releases after publication and install it on Android 7 or newer.
 2. Connect your device to the router network, open the app, enter the router address and administrator password, then connect.
 3. Create and securely store a router backup before changing settings. Verify results in the router interface. The AX models listed above have not been tested on physical hardware.
 4. If the router does not report its password encryption mode, XRM blocks password changes; use the router interface. To change a NAT rule's source port or protocol, remove and add the rule separately after checking your backup.
@@ -266,7 +266,7 @@ uv run --with pyinstaller --with customtkinter --with cryptography pyinstaller `
 
 **Xiaomi Router Manager (XRM)** to natywna, wielojęzyczna (PL / EN) aplikacja okienkowa dla systemu Windows do zarządzania, konfiguracji i diagnostyki routerów Xiaomi i Redmi (pierwotnie przygotowana dla **Xiaomi Router BE7000**, z adaptacją dla modeli wymienionych w tabeli powyżej).
 
-Wersja 1.2.0 uwzględnia zrzuty LuCI modeli RA72, R3600, RA82 i RB01 oraz testy symulacyjne. **Nie została jeszcze sprawdzona na fizycznych routerach AX.** Dostępne funkcje zależą od modelu i firmware. Aplikacja oferuje:
+Wersja 1.2.1 uwzględnia zrzuty LuCI modeli RA72, R3600, RA82 i RB01 oraz testy symulacyjne. **Nie została jeszcze sprawdzona na fizycznych routerach AX.** Dostępne funkcje zależą od modelu i firmware. Aplikacja oferuje:
 - Pełną obsługę języka polskiego i angielskiego.
 - Wizualizację i zarządzanie 4 portami 2.5 Gbps (Dual WAN, LAG LACP, IPTV, Port Gry).
 - Edycję reguł NAT i kontrolę konfliktu DMZ; przy zmianie portu źródłowego lub protokołu należy osobno usunąć starą regułę i dodać nową.
@@ -277,7 +277,7 @@ Wersja 1.2.0 uwzględnia zrzuty LuCI modeli RA72, R3600, RA82 i RB01 oraz testy 
 
 ### Instalacja i sprawdzenie
 
-1. W systemie Windows pobierz z zakładki Releases plik `Xiaomi_Router_Manager_v1.2.0.exe` i uruchom go. Na Androidzie 7 lub nowszym pobierz i zainstaluj podpisany plik `Xiaomi_Router_Manager_v1.2.0.apk`.
+1. W systemie Windows pobierz z zakładki Releases plik `Xiaomi_Router_Manager_v1.2.1.exe` i uruchom go. Na Androidzie 7 lub nowszym pobierz i zainstaluj podpisany plik `Xiaomi_Router_Manager_v1.2.1.apk`.
 2. Połącz urządzenie z siecią routera, wpisz adres bramy oraz hasło administratora i wybierz **Połącz**.
 3. Przed zmianami zrób kopię konfiguracji routera i zachowaj ją w bezpiecznym miejscu. Po zmianie sprawdź wynik także w panelu routera. Modele AX nie zostały jeszcze sprawdzone na fizycznych urządzeniach.
 4. Gdy router nie poda trybu szyfrowania hasła, XRM zablokuje zmianę hasła; użyj panelu routera.

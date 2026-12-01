@@ -1970,7 +1970,7 @@ async function loadViewData(view) {
       if (hasMlo) {
         const mloNeedsTri = hasSplit5g && state.wifiInfo.length < 3;
         const mloEl = $id("wifi-adv-mlo"), mloDesc = $id("wifi-adv-mlo-desc");
-        if (mloEl) mloEl.disabled = mloNeedsTri;
+        if (mloEl && mloNeedsTri) mloEl.disabled = true;
         if (mloDesc) {
           if (!mloDesc.dataset.orig) mloDesc.dataset.orig = mloDesc.textContent;
           mloDesc.textContent = mloNeedsTri ? (isEn
@@ -3097,6 +3097,10 @@ function refreshTzSelectLabels() {
 
 function refreshDynamicTranslations() {
   const isEn = state.lang === "en";
+  const mloDesc = $id("wifi-adv-mlo-desc"), mlo = $id("wifi-adv-mlo");
+  if (mloDesc && mlo?.disabled && mloDesc.classList.contains("text-warning")) {
+    mloDesc.textContent = isEn ? "MLO is unavailable: on this model it combines two 5 GHz bands and works only in tri-band mode (2.4 + 5.2 + 5.8 GHz). Enable tri-band mode in the router (default is dual-band). The phone must support dual-5 GHz MLO, and range will be shorter." : "MLO jest nieaktywne: w tym modelu łączy dwa pasma 5 GHz i działa tylko w trybie trójpasmowym (2.4 + 5.2 + 5.8 GHz). Włącz tryb trójpasmowy w routerze (domyślnie jest dwupasmowy). Telefon musi obsługiwać MLO dual 5 GHz, a zasięg będzie słabszy.";
+  }
   const drawerIp = $id("drawer-ip-text");
   if (drawerIp) drawerIp.textContent = `${isEn ? "Gateway" : "Brama"}: ${state.ip}`;
   setConnected(state.connected);

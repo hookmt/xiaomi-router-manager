@@ -5332,6 +5332,9 @@ class MiWiFiManagerApp(ctk.CTk):
     def _apply_language(self):
         lg = self.current_lang
         self.title(t("app_title", lg))
+        if hasattr(self, "lbl_adv_mlo_desc"):
+            needs_tri = getattr(self, "_mlo_needs_tri", False)
+            self.lbl_adv_mlo_desc.configure(text=t("wifi_adv_mlo_need_tri" if needs_tri else "wifi_adv_mlo_desc", lg))
         
         # 1. Top Bar
         if hasattr(self, "lbl_gateway_ip"):
@@ -5988,6 +5991,7 @@ class MiWiFiManagerApp(ctk.CTk):
                         self.switch_mlo.configure(text=t("status_disabled", self.current_lang))
                     # Modele z trybem Tri-Band (split5g): MLO tylko przy 3 pasmach Wi-Fi
                     mlo_needs_tri = str(wifi_feats.get("split5g", "0")) == "1" and len(wifi_list) < 3
+                    self._mlo_needs_tri = mlo_needs_tri
                     self.switch_mlo.configure(state="disabled" if mlo_needs_tri else "normal")
                     if hasattr(self, "lbl_adv_mlo_desc"):
                         self.lbl_adv_mlo_desc.configure(
