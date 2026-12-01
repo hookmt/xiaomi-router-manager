@@ -632,6 +632,7 @@ TRANSLATIONS = {
         # v1.1.0 new keys
         "wifi_adv_mlo_title": "Wi-Fi 7 MLO (Multi-Link Operation)",
         "wifi_adv_mlo_desc": "Jednoczesna transmisja na pasmach 2.4 GHz i 5 GHz dla urządzeń Wi-Fi 7.",
+        "wifi_adv_mlo_need_tri": "MLO jest nieaktywne: w tym modelu łączy dwa pasma 5 GHz i działa tylko w trybie trójpasmowym (2.4 + 5.2 + 5.8 GHz). Włącz tryb trójpasmowy w routerze (domyślnie jest dwupasmowy). Telefon musi obsługiwać MLO dual 5 GHz, a zasięg będzie słabszy.",
         "wifi_adv_split5g_title": "Tryb Tri-Band (Rozdzielenie 5G-1 i 5G-2)",
         "wifi_adv_split5g_desc": "Rozdziela radio 5 GHz na dwa osobne pasma (np. 5G-1 + 5G-2 Gaming). Zmiana restartuje router.",
         "tools_btn_router_name": "🏷️  Zmień Nazwę i Lokalizację Routera...",
@@ -1261,6 +1262,7 @@ TRANSLATIONS = {
         # v1.1.0 new keys
         "wifi_adv_mlo_title": "Wi-Fi 7 MLO (Multi-Link Operation)",
         "wifi_adv_mlo_desc": "Simultaneous dual-band transmission on 2.4 GHz and 5 GHz for Wi-Fi 7 devices.",
+        "wifi_adv_mlo_need_tri": "MLO is unavailable: on this model it combines two 5 GHz bands and works only in tri-band mode (2.4 + 5.2 + 5.8 GHz). Enable tri-band mode in the router (default is dual-band). The phone must support dual-5 GHz MLO, and range will be shorter.",
         "wifi_adv_split5g_title": "Tri-Band Mode (Split 5G-1 & 5G-2)",
         "wifi_adv_split5g_desc": "Splits 5 GHz radio into two separate bands (5G-1 + 5G-2 Gaming). Changing this reboots the router.",
         "tools_btn_router_name": "🏷️  Rename Router & Location...",

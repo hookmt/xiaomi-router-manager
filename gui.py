@@ -2068,7 +2068,8 @@ class MiWiFiManagerApp(ctk.CTk):
         f_adv_mlo_info = ctk.CTkFrame(self.f_adv_mlo, fg_color="transparent")
         f_adv_mlo_info.pack(side="left", fill="x", expand=True)
         ctk.CTkLabel(f_adv_mlo_info, text=t("wifi_adv_mlo_title", lg), font=ctk.CTkFont(weight="bold")).pack(anchor="w")
-        ctk.CTkLabel(f_adv_mlo_info, text=t("wifi_adv_mlo_desc", lg), text_color="#94a3b8", font=ctk.CTkFont(size=12)).pack(anchor="w")
+        self.lbl_adv_mlo_desc = ctk.CTkLabel(f_adv_mlo_info, text=t("wifi_adv_mlo_desc", lg), text_color="#94a3b8", font=ctk.CTkFont(size=12), wraplength=620, justify="left")
+        self.lbl_adv_mlo_desc.pack(anchor="w")
         self.switch_mlo = ctk.CTkSwitch(self.f_adv_mlo, text=t("status_disabled", lg), command=self._action_toggle_mlo)
         self.switch_mlo.pack(side="right", padx=5)
         self.sep_adv_mlo = ctk.CTkFrame(self.card_adv_wifi, height=1, fg_color="#334155")
@@ -5985,6 +5986,13 @@ class MiWiFiManagerApp(ctk.CTk):
                     else:
                         self.switch_mlo.deselect()
                         self.switch_mlo.configure(text=t("status_disabled", self.current_lang))
+                    # Modele z trybem Tri-Band (split5g): MLO tylko przy 3 pasmach Wi-Fi
+                    mlo_needs_tri = str(wifi_feats.get("split5g", "0")) == "1" and len(wifi_list) < 3
+                    self.switch_mlo.configure(state="disabled" if mlo_needs_tri else "normal")
+                    if hasattr(self, "lbl_adv_mlo_desc"):
+                        self.lbl_adv_mlo_desc.configure(
+                            text=t("wifi_adv_mlo_need_tri" if mlo_needs_tri else "wifi_adv_mlo_desc", self.current_lang),
+                            text_color="#f59e0b" if mlo_needs_tri else "#94a3b8")
                 elif not has_mlo:
                     self.f_adv_mlo.pack_forget()
                     self.sep_adv_mlo.pack_forget()
