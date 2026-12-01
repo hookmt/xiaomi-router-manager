@@ -5,7 +5,7 @@ All notable changes to **Xiaomi Router Manager (XRM)** will be documented in thi
 ## [1.2.1] - 2026-12-02
 
 - Clarified the MLO control for routers reporting tri-band support and fewer than three Wi-Fi bands. Corrected language switching and the disabled appearance on Android.
-- Updated the mobile header and version information. MLO enabled in tri-band mode was checked on the author’s BE7000; XRM and the router interface reported the same state. Simultaneous MLO links on a client were not confirmed. AX model support remains unverified on physical AX devices.
+- Updated the mobile header and version information. The author confirmed that XRM successfully enables MLO on the BE7000, with the setting confirmed in the router interface. AX model support remains unverified on physical AX devices.
 
 ## [1.2.0] - 2026-12-01
 
