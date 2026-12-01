@@ -57,14 +57,14 @@ jobs:
 
       - name: Prepare APK Asset
         run: |
-          find mobile/android/app/build/outputs/apk/ -name "*.apk" -not -name "*androidTest*" | head -n 1 | xargs -I {} cp {} Xiaomi_Router_Manager_v1.2.0.apk
-          ls -lh Xiaomi_Router_Manager_v1.2.0.apk
+          find mobile/android/app/build/outputs/apk/ -name "*.apk" -not -name "*androidTest*" | head -n 1 | xargs -I {} cp {} Xiaomi_Router_Manager_v1.2.1.apk
+          ls -lh Xiaomi_Router_Manager_v1.2.1.apk
 
       - name: Upload Android APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Xiaomi_Router_Manager_v1.2.0.apk
-          path: Xiaomi_Router_Manager_v1.2.0.apk
+          name: Xiaomi_Router_Manager_v1.2.1.apk
+          path: Xiaomi_Router_Manager_v1.2.1.apk
           retention-days: 14
 
   build-windows:
@@ -86,16 +86,16 @@ jobs:
 
       - name: Build Windows Executable with PyInstaller
         run: |
-          pyinstaller Xiaomi_Router_Manager_v1.2.0.spec
+          pyinstaller Xiaomi_Router_Manager_v1.2.1.spec
 
       - name: Prepare EXE Asset
         run: |
-          Copy-Item "dist\Xiaomi_Router_Manager_v1.2.0.exe" -Destination "Xiaomi_Router_Manager_v1.2.0.exe"
-          Get-Item "Xiaomi_Router_Manager_v1.2.0.exe" | Format-List Length, Name
+          Copy-Item "dist\Xiaomi_Router_Manager_v1.2.1.exe" -Destination "Xiaomi_Router_Manager_v1.2.1.exe"
+          Get-Item "Xiaomi_Router_Manager_v1.2.1.exe" | Format-List Length, Name
 
       - name: Upload Windows EXE Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Xiaomi_Router_Manager_v1.2.0.exe
-          path: Xiaomi_Router_Manager_v1.2.0.exe
+          name: Xiaomi_Router_Manager_v1.2.1.exe
+          path: Xiaomi_Router_Manager_v1.2.1.exe
           retention-days: 14

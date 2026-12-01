@@ -2,6 +2,11 @@
 
 All notable changes to **Xiaomi Router Manager (XRM)** will be documented in this file.
 
+## [1.2.1] - 2026-12-02
+
+- Clarified the MLO control for routers reporting tri-band support and fewer than three Wi-Fi bands. Corrected language switching and the disabled appearance on Android.
+- Updated the mobile header and version information. MLO behavior is awaiting a physical router test. AX model support remains unverified on physical AX devices.
+
 ## [1.2.0] - 2026-12-01
 
 - Adapted Windows and Android clients for Wi-Fi 6 models RA72, R3600, RA82 and RB01 based on LuCI dumps, including NAT, DDNS, backup and password encryption handling.
