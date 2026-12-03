@@ -8,6 +8,14 @@ Możesz na przykład zobaczyć urządzenia podłączone do sieci, zablokować wy
 
 Dostępne możliwości zależą od modelu routera i jego oprogramowania. Projekt powstał z myślą o BE7000. Wymienione niżej modele AX dostosowano na podstawie zrzutów interfejsu i testów symulacyjnych, ale nie sprawdzono ich jeszcze na fizycznych urządzeniach.
 
+### Nowy router mówi po chińsku, a internet jeszcze nie działa?
+
+Panel nowego routera może być dostępny tylko po chińsku. Bez internetu użycie tłumacza bywa utrudnione. Pobierz wcześniej XRM na komputer lub telefon, a kreator pomoże Ci przejść pierwszą konfigurację po polsku lub angielsku. Program wyjaśnia też wiele ustawień i opcji, których przeznaczenie w panelu producenta może być niejasne. Dostępność kreatora i jego funkcji zależy od modelu routera.
+
+### Nie konfiguruj wszystkiego od nowa
+
+Kopia tworzona w panelu producenta może obejmować tylko część ustawień, takich jak WAN, LAN i Wi-Fi. XRM oferuje dodatkowo bardziej szczegółowy zapis wybranych elementów konfiguracji, w tym rezerwacji adresów i przekierowań portów. Możesz je później przywrócić selektywnie, zamiast wpisywać wszystko ponownie. Zakres zależy od modelu i oprogramowania routera. Przechowuj kopię bezpiecznie i sprawdź sposób jej odtworzenia przed wprowadzeniem zmian.
+
 ## Manage your router your way
 
 Xiaomi Router Manager helps you manage Xiaomi and Redmi routers from a Windows computer or an Android device, in English or Polish. It is especially useful when the router's interface is available only in Chinese or the settings you need are difficult to find.
@@ -15,6 +23,14 @@ Xiaomi Router Manager helps you manage Xiaomi and Redmi routers from a Windows c
 For example, you can see devices connected to your network, block internet access for a selected device, change Wi-Fi settings, or follow a first-time setup. The app also helps you back up selected settings before making changes.
 
 Available features depend on your router model and firmware. The project was originally built for the BE7000. The AX models listed below were adapted using interface dumps and simulated tests, but have not yet been verified on physical devices.
+
+### A new router speaks Chinese, but you are not online yet?
+
+A new router's interface may be available only in Chinese. Without internet access, using a translator can be difficult. Download XRM to your computer or phone beforehand, and its setup wizard can guide you through the initial configuration in English or Polish. The app also explains many settings and options that may be unclear in the manufacturer's interface. Wizard availability and features depend on the router model.
+
+### Avoid setting everything up again
+
+A backup made in the manufacturer's interface may cover only some settings, such as WAN, LAN and Wi-Fi. XRM can also save selected configuration details, including address reservations and port forwarding rules. You can later restore selected items instead of entering everything again. Coverage depends on the router model and firmware. Store your backup securely and check your restore procedure before making changes.
 
 [![Version](https://img.shields.io/badge/version-v1.2.1-blue.svg)](version.py)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-blue.svg)](https://microsoft.com/windows)
