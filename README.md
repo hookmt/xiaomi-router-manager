@@ -1,5 +1,21 @@
 # Xiaomi Router Manager (XRM)
 
+## Zarządzaj routerem po swojemu
+
+Xiaomi Router Manager pomaga obsługiwać routery Xiaomi i Redmi z komputera z Windows lub urządzenia z Androidem, po polsku albo po angielsku. Przydaje się szczególnie wtedy, gdy panel routera jest dostępny tylko po chińsku lub trudno znaleźć w nim potrzebne ustawienia.
+
+Możesz na przykład zobaczyć urządzenia podłączone do sieci, zablokować wybranemu dostęp do internetu, zmienić ustawienia Wi-Fi albo przejść przez pierwszą konfigurację routera. Program pomaga też przygotować kopię wybranych ustawień przed zmianami.
+
+Dostępne możliwości zależą od modelu routera i jego oprogramowania. Projekt powstał z myślą o BE7000. Wymienione niżej modele AX dostosowano na podstawie zrzutów interfejsu i testów symulacyjnych, ale nie sprawdzono ich jeszcze na fizycznych urządzeniach.
+
+## Manage your router your way
+
+Xiaomi Router Manager helps you manage Xiaomi and Redmi routers from a Windows computer or an Android device, in English or Polish. It is especially useful when the router's interface is available only in Chinese or the settings you need are difficult to find.
+
+For example, you can see devices connected to your network, block internet access for a selected device, change Wi-Fi settings, or follow a first-time setup. The app also helps you back up selected settings before making changes.
+
+Available features depend on your router model and firmware. The project was originally built for the BE7000. The AX models listed below were adapted using interface dumps and simulated tests, but have not yet been verified on physical devices.
+
 [![Version](https://img.shields.io/badge/version-v1.2.1-blue.svg)](version.py)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-blue.svg)](https://microsoft.com/windows)
 [![Android](https://img.shields.io/badge/Android-APK%20%7C%20Adaptive%20Tablet%20%26%20Phone-green.svg)](#9-adaptive-mobile--tablet-app-android-apk--offline-web-client)
