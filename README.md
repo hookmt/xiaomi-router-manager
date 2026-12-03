@@ -12,6 +12,12 @@ Dostępne możliwości zależą od modelu routera i jego oprogramowania. Projekt
 
 Panel nowego routera może być dostępny tylko po chińsku. Bez internetu użycie tłumacza bywa utrudnione. Pobierz wcześniej XRM na komputer lub telefon, a kreator pomoże Ci przejść pierwszą konfigurację po polsku lub angielsku. Program wyjaśnia też wiele ustawień i opcji, których przeznaczenie w panelu producenta może być niejasne. Dostępność kreatora i jego funkcji zależy od modelu routera.
 
+### Zdecyduj, które urządzenia mogą korzystać z internetu
+
+Masz w domu kamery, ale nie chcesz, żeby łączyły się z serwerami producenta? Możesz zablokować im dostęp do internetu, zachowując połączenie w sieci lokalnej. Kamery nadal mogą przesyłać obraz do lokalnego rejestratora.
+
+Po włączeniu blokady sprawdź, czy lokalny podgląd działa oraz czy kamera rzeczywiście nie jest dostępna przez aplikację producenta poza domem. Działanie zależy od routera, kamery i konfiguracji sieci.
+
 ### Nie konfiguruj wszystkiego od nowa
 
 Kopia tworzona w panelu producenta może obejmować tylko część ustawień, takich jak WAN, LAN i Wi-Fi. XRM oferuje dodatkowo bardziej szczegółowy zapis wybranych elementów konfiguracji, w tym rezerwacji adresów i przekierowań portów. Możesz je później przywrócić selektywnie, zamiast wpisywać wszystko ponownie. Zakres zależy od modelu i oprogramowania routera. Przechowuj kopię bezpiecznie i sprawdź sposób jej odtworzenia przed wprowadzeniem zmian.
@@ -27,6 +33,12 @@ Available features depend on your router model and firmware. The project was ori
 ### A new router speaks Chinese, but you are not online yet?
 
 A new router's interface may be available only in Chinese. Without internet access, using a translator can be difficult. Download XRM to your computer or phone beforehand, and its setup wizard can guide you through the initial configuration in English or Polish. The app also explains many settings and options that may be unclear in the manufacturer's interface. Wizard availability and features depend on the router model.
+
+### Decide which devices can access the internet
+
+Do you have cameras at home but prefer them not to connect to the manufacturer's servers? You can block their internet access while keeping them connected to your local network. The cameras can still send video to a local recorder.
+
+After enabling the block, check that local viewing works and that the camera is no longer accessible through the manufacturer's app from outside your home. Results depend on the router, camera and network configuration.
 
 ### Avoid setting everything up again
 
