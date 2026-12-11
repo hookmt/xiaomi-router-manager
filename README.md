@@ -81,7 +81,7 @@ Many high-performance Xiaomi routers (such as Chinese models with high-power RF 
 | **Xiaomi Router BE7000** | Qualcomm IPQ9554 (Quad-Core) | 4x 2.5 Gbps RJ45 + USB 3.0 | Wi-Fi 7 (Tri-Band / MLO) | **Primary model used by the author** |
 | **Xiaomi Router BE6500** | Varies by model | Varies | Wi-Fi 7 | RN02 LuCI dump analysed; physical verification depends on device |
 | **Xiaomi AIoT Router AX3600 (R3600)** | Qualcomm IPQ8071A | 1x 1G WAN + 3x 1G LAN | Wi-Fi 6 | LuCI analysed, physical router not tested |
-| **Xiaomi Router AX6000 (RA72)** | Qualcomm IPQ5018 | 1x 2.5G + 1G LAN | Wi-Fi 6 | LuCI analysed, physical router not tested |
+| **Xiaomi Router AX6000 (RA72)** | Qualcomm IPQ5018 | 1x 2.5G + 1G LAN | Wi-Fi 6 | Tested on physical 2x AX6000 Mesh (Android v1.2.1; port-role API not supported on 1.0.140 CN) |
 | **Xiaomi Router AX3000 (RA82) / AX3200 (RB01)** | Varies | Varies | Wi-Fi 6 | LuCI analysed, physical routers not tested |
 | **Other models** | Varies | Varies | Wi-Fi 6/7 | Compatibility not established |
 
@@ -247,6 +247,23 @@ Located in `mobile/`, this client provides a unified experience across smartphon
 <summary><b>13. Android Tablet Client - Wi-Fi Settings & Smart Connect Architecture</b></summary>
 <br>
 <img src="screenshots/15_android_tablet_wifi_smartconnect.png" alt="Android Tablet Wi-Fi Smart Connect" width="850">
+</details>
+
+<details>
+<summary><b>14. Android Phone Client - Live Mesh Test (2x Xiaomi AX6000 / RA72)</b></summary>
+<br>
+<table>
+  <tr>
+    <td><img src="screenshots/16_android_phone_ax6000_dashboard.jpg" alt="AX6000 Dashboard" width="260"></td>
+    <td><img src="screenshots/17_android_phone_ax6000_wan_mesh.jpg" alt="AX6000 WAN and Mesh Mode" width="260"></td>
+    <td><img src="screenshots/18_android_phone_ax6000_mesh_master.jpg" alt="AX6000 Mesh Master" width="260"></td>
+  </tr>
+  <tr>
+    <td><img src="screenshots/19_android_phone_ax6000_mesh_node.jpg" alt="AX6000 Mesh Satellite Node" width="260"></td>
+    <td><img src="screenshots/20_android_phone_ax6000_wifi_smartconnect.jpg" alt="AX6000 Wi-Fi Smart Connect" width="260"></td>
+    <td></td>
+  </tr>
+</table>
 </details>
 
 ---
